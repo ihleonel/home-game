@@ -31,7 +31,6 @@ import {
 import type { CashMotion } from './cashMotion'
 import { cashAnnouncement, cashDuration, planCashMotion, shownAmount } from './cashMotion'
 import { MonopolyBoard } from './MonopolyBoard'
-import { MonopolyTableCentre } from './MonopolyTableCentre'
 import { MonopolyTable3D } from './three/MonopolyTable3D'
 import { QUARTER_TURN } from './three/camera'
 import { usePrefersReducedMotion } from './three/useReducedMotion'
@@ -1528,16 +1527,6 @@ export function MonopolyPanelLayout({
     ) : (
       <div className="monopoly-scene">
         {boardScene}
-        {/*
-          X8: the middle of the rendered board prints the game's name and the
-          deck counts on its own surface, so the card that used to float over
-          the middle is gone -- a card sits in the middle of the frame, and
-          the table can now rest at any angle (X7). What still needs HTML
-          keeps a thin strip at the bottom edge, out of the board's way.
-        */}
-        <div className="monopoly-scene-strip">
-          <MonopolyTableCentre match={match} placement="strip" selected={selected} />
-        </div>
         {sceneRotation !== undefined && (
           /*
             X2: the board is turned by dragging it. These two stay in the DOM

@@ -1527,14 +1527,10 @@ describe('the monopoly 3d table', () => {
     const inside = hostElements(scene[0])
     expect(inside.some((element) => (element.props as { children?: ReactNode }).children === 'escena')).toBe(true)
 
-    // X8: the rendered board prints the name and the deck counts on its own
-    // surface, so what rides over it is a strip at the bottom edge -- the same
-    // block the spectator reads inside the flat one, without the printed band.
-    const strip = elementsWithClass(rawView, 'monopoly-scene-strip', options)
-    expect(strip).toHaveLength(1)
-    const inStrip = hostElements(strip[0])
-    expect(inStrip.some((element) => classesOf(element).includes('monopoly-centre'))).toBe(true)
-    expect(inStrip.some((element) => classesOf(element).includes('monopoly-centre-band'))).toBe(false)
+    // The strip under the rendered board is gone too: nothing HTML rides over the
+    // canvas any more, and its facts moved to the accessible mirror (S2, S3 of
+    // monopoly-full-3d).
+    expect(elementsWithClass(rawView, 'monopoly-scene-strip', options)).toHaveLength(0)
     // And the old card over the middle is gone: it sat in the middle of the
     // frame, which stopped being the middle of the board when the table could
     // rest at any angle (X7).
@@ -1547,31 +1543,36 @@ describe('the monopoly 3d table', () => {
     const mirrored = hostElements(mirror[0])
     expect(mirrored.some((element) => classesOf(element).includes('monopoly-board'))).toBe(true)
     // X8: the name and the deck counts are painted on the rendered board, so the
-    // mirror carries them; the status lines are not repeated there.
+    // mirror carries them. The status lines are announced by the mirror too,
+    // because the strip that used to say them is gone (monopoly-full-3d, S3).
     expect(mirrored.some((element) => classesOf(element).includes('monopoly-centre-print'))).toBe(true)
-    expect(mirrored.some((element) => classesOf(element).includes('monopoly-turn'))).toBe(false)
+    expect(mirrored.some((element) => classesOf(element).includes('monopoly-turn'))).toBe(true)
     // Exactly one board in the tab, and it is the mirror's.
     expect(elementsWithClass(rawView, 'monopoly-board', options)).toHaveLength(1)
   })
 
-  it('carries every fact the card carried in the strip under the board', () => {
-    // X8: the card is gone, so nothing it showed may go with it. The turn, the
-    // throw, the drawn card, the open auction and the tapped space all have to be
-    // in the strip, which is the only HTML left over the rendered board.
+  it('moves every fact the strip carried into the accessible mirror, with no strip left in the panel', () => {
+    // monopoly-full-3d (S2, S3): the strip under the board is removed, so the
+    // turn, the throw, the drawn card, the open auction and the tapped space must
+    // all be announced by the mirror instead. Nothing may be lost to a screen reader.
     const rawView = view({
       last_roll: [3, 4],
       last_card: { deck: 'chance', id: 'ch-1', title: 'Avanza a GO' },
       auction: { space: 1, high_bid: 60, high_bidder: 'seat-1', waiting_for: ['seat-0'] },
     })
     const page = panelMarkup(rawView, { boardScene: <span>escena</span>, selected: 1 })
-    const strip = page.slice(page.indexOf('monopoly-scene-strip'))
+    expect(page).not.toContain('monopoly-scene-strip')
+
+    const mirror = elementsWithClass(rawView, 'monopoly-table-mirror', { boardScene: <span>escena</span>, selected: 1 })
+    expect(mirror).toHaveLength(1)
+    const mirrorPage = renderToStaticMarkup(mirror[0])
     expect([
-      strip.includes('monopoly-turn'),
-      strip.includes('Última tirada: 3 y 4'),
-      strip.includes('Suerte: Avanza a GO'),
-      strip.includes('Subasta de'),
-      strip.includes('monopoly-detail-name'),
-      strip.includes('Avenida Mediterráneo'),
+      mirrorPage.includes('monopoly-turn'),
+      mirrorPage.includes('Última tirada: 3 y 4'),
+      mirrorPage.includes('Suerte: Avanza a GO'),
+      mirrorPage.includes('Subasta de Avenida Mediterráneo'),
+      mirrorPage.includes('monopoly-detail-name'),
+      mirrorPage.includes('Avenida Mediterráneo'),
     ]).toEqual([true, true, true, true, true, true])
   })
 

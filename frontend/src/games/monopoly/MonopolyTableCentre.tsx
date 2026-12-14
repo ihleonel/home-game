@@ -7,11 +7,12 @@
  * 1. The spectator sees the flat board, so the whole block sits inside its 9x9
  *    hole, the way a printed board's middle does.
  * 2. The seat's rendered board **prints** the name and the piles on its own
- *    surface, so there is nothing to draw over it for those; what still needs
- *    HTML -- the turn, the throw, the drawn card, the open auction and the
- *    tapped space -- goes in a strip at the bottom edge (``placement='strip'``).
- * 3. Nothing for the accessible mirror: it renders the board with ``centre``
- *    off, because announcing the same turn twice is a defect.
+ *    surface, so the strip at the bottom edge (``placement='strip'``) skips the
+ *    band for those and carries only the turn, the throw, the drawn card, the
+ *    open auction and the tapped space.
+ * 3. The accessible mirror (``placement='print'``) carries the printed band
+ *    and every status line and detail the strip used to announce, because the
+ *    mirror is the only place a screen reader hears them (monopoly-full-3d, S3).
  *
  * Copying the markup into the placements would let them drift, so both render
  * this component instead of their own copy.
@@ -21,7 +22,15 @@ import type { ReactElement } from 'react'
 import type { MatchState } from '../registry'
 import { isPurchasable, spaceAt } from './board'
 import type { Space } from './board'
-import { deedFor, levelLabel, mortgageLiftCost, mortgageValue, purchasePrice, rentForLevel } from './deeds'
+import {
+  RENT_ROW_LABELS,
+  deedFor,
+  levelLabel,
+  mortgageLiftCost,
+  mortgageValue,
+  purchasePrice,
+  rentForLevel,
+} from './deeds'
 import {
   DECK_LABELS,
   GAME_NAME,
@@ -32,16 +41,6 @@ import {
   seatName,
 } from './display'
 import type { MonopolyView } from './view'
-
-const RENT_ROW_LABELS = [
-  'Renta base',
-  'Con grupo completo',
-  '1 casa',
-  '2 casas',
-  '3 casas',
-  '4 casas',
-  'Hotel',
-]
 
 /**
  * The printed rent schedule of a street deed.
@@ -134,8 +133,8 @@ export function MonopolyTableCentre({
   /**
    * ``centre`` fills the flat board's hole; ``strip`` is the seat's bottom edge,
    * where the printed middle already carries the name and the piles (X8); and
-   * ``print`` is the accessible mirror's copy of that printed middle -- the band
-   * and nothing else, because the status lines are announced by the strip.
+   * ``print`` is the accessible mirror's copy: the printed band plus the status
+   * lines and the tapped space's detail, which only the mirror announces now.
    */
   placement?: 'centre' | 'print' | 'strip'
 }) {
@@ -171,11 +170,7 @@ export function MonopolyTableCentre({
           )}
         </div>
       )}
-      {/* The mirror stops here: the band is what the rendered board prints, and
-          the status lines are announced by the strip, so repeating them would
-          say the same thing twice to a screen reader. */}
-      {placement !== 'print' && (
-        <div className="monopoly-status">
+      <div className="monopoly-status">
         <p className="monopoly-turn" role="status">
           {view.turn === null ? 'Sin turno' : `Turno de ${seatName(match, view.turn)}`}
         </p>
@@ -194,9 +189,8 @@ export function MonopolyTableCentre({
             {`Subasta de ${spaceAt(view.auction.space).name}`}
           </p>
         )}
-        </div>
-      )}
-      {placement !== 'print' && chosen !== null && spaceDetail(match, chosen)}
+      </div>
+      {chosen !== null && spaceDetail(match, chosen)}
     </div>
   )
 }

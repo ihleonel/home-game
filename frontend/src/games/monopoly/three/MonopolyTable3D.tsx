@@ -23,6 +23,8 @@ import type { ReactNode, RefObject } from 'react'
 import { Object3D } from 'three'
 import type { Group } from 'three'
 import { BOARD } from '../board'
+import { buildConsole } from '../console'
+import { Console3D } from './Console3D'
 import { GRID_SIZE, spaceSide } from '../grid'
 import type { MatchState } from '../../registry'
 import type { MonopolyDecks, MonopolyPlayer, MonopolyView } from '../view'
@@ -994,6 +996,10 @@ export function MonopolyTable3D({
     onSelect(index)
   }
 
+  // The console's content, read from the same view the board draws. Rebuilt when
+  // the match or the open space changes, and nowhere else.
+  const consoleModel = useMemo(() => buildConsole(match, selected), [match, selected])
+
   return (
     <div className="monopoly-table3d" {...turning.handlers}>
       {/*
@@ -1060,6 +1066,11 @@ export function MonopolyTable3D({
             seat={seat}
             turn={match.view.turn}
           />
+          {/* The console, in front of the board's near edge. Its place is
+              provisional until the printed tabs and the per-section camera land
+              (T10); the offset keeps it clear of the ring either way. It carries
+              no handler yet, so it is read-only until the strip retires. */}
+          <Console3D model={consoleModel} position={[0, BOARD_TOP, 7.4]} width={8} />
         </TurningBoard>
 
       </Canvas>
