@@ -15,6 +15,8 @@
 
 import { CONSOLE_SIZE } from '../console'
 import { PANES } from '../panes'
+import { TRADE_SIZE } from '../trade'
+import type { TradePress } from '../trade'
 import type { MonopolyPane } from '../panes'
 import { actionAt, surfaceAt } from '../surface'
 import type { ConsoleModel, Surface, SurfaceAction, SurfacePoint } from '../surface'
@@ -85,4 +87,29 @@ export function pressedAction(
   const at = hit.action.id.indexOf(':')
   if (at === -1) return { name: hit.action.id, value: null }
   return { name: hit.action.id.slice(0, at), value: hit.action.id.slice(at + 1) }
+}
+
+/**
+ * What a press on the elevated trade plate asks for, or ``null`` when it asks
+ * for nothing (S3, T13). Same uv bridge as the console, with the trade plate's
+ * own texture size; a disabled row stays dead.
+ */
+export function pressedTrade(
+  model: ConsoleModel,
+  uv: UvPoint,
+  size: TextureSize = TRADE_SIZE,
+): TradePress | null {
+  const hit = actionAtUv(model, uv, size)
+  if (hit === null || !hit.action.enabled) return null
+  const id = hit.action.id
+  if (id === 'trade:receiver') return { kind: 'receiver' }
+  if (id === 'trade:cash:give') return { kind: 'cash', side: 'give' }
+  if (id === 'trade:cash:want') return { kind: 'cash', side: 'want' }
+  if (id === 'trade:send') return { kind: 'send' }
+  if (id === 'trade:close') return { kind: 'close' }
+  const give = /^trade:give:(\d+)$/.exec(id)
+  if (give !== null) return { kind: 'give', index: Number(give[1]) }
+  const want = /^trade:want:(\d+)$/.exec(id)
+  if (want !== null) return { kind: 'want', index: Number(want[1]) }
+  return null
 }
