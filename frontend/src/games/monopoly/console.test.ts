@@ -69,13 +69,14 @@ function matchWith(
   return { matchRef: 'match-1', seatIndex: 0, version: 3, roster, view }
 }
 
-/** The console for a match, with the tap and the open view the plate tests vary. */
+/** The console for a match, with the tap, the open view and busy the tests vary. */
 function consoleOf(
   match: MatchState<MonopolyView>,
   selected: number | null = null,
   pane: MonopolyPane = 'tablero',
+  busy = false,
 ): ReturnType<typeof buildConsole> {
-  return buildConsole(match, selected, pane)
+  return buildConsole(match, selected, pane, busy)
 }
 
 /** The printed rent schedule of Avenida Mediterráneo, in the deed's order. */
@@ -520,6 +521,148 @@ describe('buildConsole, the table plate', () => {
       { text: 'Subasta de Avenida Báltica', role: 'body' },
       { text: 'Puja más alta: $120', role: 'body' },
       { text: '…', role: 'body' },
+    ])
+  })
+})
+
+describe('buildConsole, the actions plate', () => {
+  const plateOf = (match: MatchState<MonopolyView>, busy = false) =>
+    consoleOf(match, null, 'tablero', busy).surfaces.find((surface) => surface.id === 'actions')
+  const row = (index: number) => ({ x: 720, y: 352 + index * 32, width: 304, height: 32 })
+
+  it('expands each offered action into one row, options included', () => {
+    const plate = plateOf(
+      matchWith('seat-0', {
+        actions: [
+          { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+          {
+            name: 'pay_income_tax',
+            prompt: 'Elegí impuesto',
+            options: ['percent', 'flat'],
+            freeform: false,
+          },
+        ],
+      }),
+    )
+
+    expect(plate).toEqual({
+      id: 'actions',
+      rect: { x: 720, y: 352, width: 304, height: 160 },
+      lines: [],
+      actions: [
+        { id: 'roll', label: 'Tirá los dados', enabled: true, rect: row(0) },
+        {
+          id: 'pay_income_tax:percent',
+          label: 'Elegí impuesto: percent',
+          enabled: true,
+          rect: row(1),
+        },
+        { id: 'pay_income_tax:flat', label: 'Elegí impuesto: flat', enabled: true, rect: row(2) },
+      ],
+    })
+  })
+
+  it('prints every property action, disabling the ones the server did not offer', () => {
+    const plate = plateOf(
+      matchWith('seat-0', {
+        players: [{ ...player('seat-0'), properties: [1] }, player('seat-1')],
+        actions: [{ name: 'build', prompt: 'Construí', options: ['1'], freeform: false }],
+      }),
+    )
+
+    expect(plate?.actions).toEqual([
+      {
+        id: 'build:1',
+        label: 'Construí en Avenida Mediterráneo · $50',
+        enabled: true,
+        rect: row(0),
+      },
+      {
+        id: 'sell:1',
+        label: 'Vendé en Avenida Mediterráneo · +$25',
+        enabled: false,
+        rect: row(1),
+      },
+      {
+        id: 'mortgage:1',
+        label: 'Hipotecá en Avenida Mediterráneo · +$30',
+        enabled: false,
+        rect: row(2),
+      },
+      {
+        id: 'unmortgage:1',
+        label: 'Levantá la hipoteca en Avenida Mediterráneo · −$33',
+        enabled: false,
+        rect: row(3),
+      },
+    ])
+  })
+
+  it('keeps the building actions off a property that is not a street', () => {
+    const plate = plateOf(
+      matchWith('seat-0', {
+        players: [{ ...player('seat-0'), properties: [5] }, player('seat-1')],
+        actions: [{ name: 'mortgage', prompt: 'Hipotecá', options: ['5'], freeform: false }],
+      }),
+    )
+
+    expect(plate?.actions.map((action) => action.id)).toEqual(['mortgage:5', 'unmortgage:5'])
+    expect(plate?.actions[0].label).toBe('Hipotecá en Ferrocarril Reading · +$100')
+  })
+
+  it('skips the actions another block owns and the freeform ones', () => {
+    const model = consoleOf(
+      matchWith('seat-0', {
+        actions: [
+          { name: 'accept', prompt: 'Aceptá', options: ['1'], freeform: false },
+          { name: 'reject', prompt: 'Rechazá', options: ['1'], freeform: false },
+          { name: 'withdraw', prompt: 'Retirá', options: ['1'], freeform: false },
+          { name: 'confirm_card', prompt: 'Aceptá la carta', options: [], freeform: false },
+          { name: 'propose', prompt: 'Proponé', options: [], freeform: true },
+        ],
+      }),
+      null,
+      'tablero',
+    )
+
+    expect(model.surfaces.map((surface) => surface.id)).toEqual(['readout', 'tabs'])
+  })
+
+  it('disables every row while the panel is busy', () => {
+    const plate = plateOf(
+      matchWith('seat-0', {
+        actions: [{ name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false }],
+      }),
+      true,
+    )
+
+    expect(plate?.actions.every((action) => !action.enabled)).toBe(true)
+  })
+
+  it('cuts the plate at five rows and ends it with an ellipsis row', () => {
+    const plate = plateOf(
+      matchWith('seat-0', {
+        players: [{ ...player('seat-0'), properties: [1, 3] }, player('seat-1')],
+        actions: [{ name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false }],
+      }),
+    )
+
+    expect(plate?.actions).toEqual([
+      { id: 'roll', label: 'Tirá los dados', enabled: true, rect: row(0) },
+      {
+        id: 'build:1',
+        label: 'Construí en Avenida Mediterráneo · $50',
+        enabled: false,
+        rect: row(1),
+      },
+      { id: 'sell:1', label: 'Vendé en Avenida Mediterráneo · +$25', enabled: false, rect: row(2) },
+      {
+        id: 'mortgage:1',
+        label: 'Hipotecá en Avenida Mediterráneo · +$30',
+        enabled: false,
+        rect: row(3),
+      },
+      { id: 'more', label: '…', enabled: false, rect: row(4) },
     ])
   })
 })

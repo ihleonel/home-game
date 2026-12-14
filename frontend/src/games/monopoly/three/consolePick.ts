@@ -67,3 +67,22 @@ export function actionAtUv(
 ): { surface: Surface; action: SurfaceAction } | null {
   return actionAt(model, texturePoint(uv, size))
 }
+
+/**
+ * The action a press on the actions plate submits, or ``null`` when it submits
+ * none (S1, T12).
+ *
+ * A disabled row is printed but dead, and only the actions plate carries
+ * submissions: the tabs band answers through ``pressedPane``. The id encodes
+ * the value after the first colon, so a valueless action carries ``null``.
+ */
+export function pressedAction(
+  model: ConsoleModel,
+  uv: UvPoint,
+): { name: string; value: string | null } | null {
+  const hit = actionAtUv(model, uv)
+  if (hit === null || !hit.action.enabled || hit.surface.id !== 'actions') return null
+  const at = hit.action.id.indexOf(':')
+  if (at === -1) return { name: hit.action.id, value: null }
+  return { name: hit.action.id.slice(0, at), value: hit.action.id.slice(at + 1) }
+}

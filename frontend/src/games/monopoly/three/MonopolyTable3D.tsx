@@ -39,7 +39,7 @@ import {
   turnToFace,
 } from './camera'
 import type { Point3 } from './camera'
-import { pressedPane } from './consolePick'
+import { pressedAction, pressedPane } from './consolePick'
 import type { MonopolyPane } from '../panes'
 import { toTexture } from './canvasTexture'
 import { DICE_TOTAL_MS } from './dice'
@@ -934,8 +934,10 @@ export function MonopolyTable3D({
   angle = 0,
   onTurnBy,
   active = true,
+  busy = false,
   pane = 'tablero',
   onViewChange,
+  onAction,
 }: {
   match: MatchState<MonopolyView>
   seat: number
@@ -945,6 +947,10 @@ export function MonopolyTable3D({
   pane?: MonopolyPane
   /** Opens another section when its printed tab is pressed. */
   onViewChange?: (next: MonopolyPane) => void
+  /** Whether a submission is in flight, which greys every action row. */
+  busy?: boolean
+  /** Submits the action a press on the actions plate resolved to. */
+  onAction?: (name: string, value: string | null) => void
   /**
    * How far the table has been turned, in radians, clockwise (V3, X7).
    *
@@ -1001,8 +1007,8 @@ export function MonopolyTable3D({
   // The console's content, read from the same view the board draws. Rebuilt when
   // the match, the open space or the section changes, and nowhere else.
   const consoleModel = useMemo(
-    () => buildConsole(match, selected, pane),
-    [match, selected, pane],
+    () => buildConsole(match, selected, pane, busy),
+    [match, selected, pane, busy],
   )
 
   return (
@@ -1078,7 +1084,12 @@ export function MonopolyTable3D({
             model={consoleModel}
             onPress={(uv) => {
               const next = pressedPane(consoleModel, uv)
-              if (next !== null) onViewChange?.(next)
+              if (next !== null) {
+                onViewChange?.(next)
+                return
+              }
+              const submitted = pressedAction(consoleModel, uv)
+              if (submitted !== null) onAction?.(submitted.name, submitted.value)
             }}
             position={CONSOLE_PLACE.position}
             width={CONSOLE_PLACE.width}

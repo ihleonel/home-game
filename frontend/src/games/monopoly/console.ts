@@ -30,6 +30,7 @@ import {
   purchasePrice,
   rentForLevel,
 } from './deeds'
+import { PANEL_OWNED_ACTIONS, PROPERTY_ACTIONS, optionLabel } from './actions'
 import { OPENING_PANE, PANES } from './panes'
 import type { MonopolyPane } from './panes'
 import type { ConsoleModel, Surface, SurfaceText } from './surface'
@@ -209,6 +210,111 @@ export function propertyNames(indexes: number[]): string {
 }
 
 /**
+ * The actions plate, in the corner beside the readout band.
+ *
+ * It starts at the readout's right edge, which is why that band stops at 720
+ * pixels: the two plates share the near edge without either knowing the other's
+ * content.
+ */
+export const ACTIONS_RECT = { x: 720, y: 352, width: 304, height: 160 }
+
+/** One action row's height; five of them fill the plate. */
+const ACTION_ROW = 32
+
+/** How many rows the actions plate prints before it cuts with an ellipsis. */
+const ACTION_ROWS = 5
+
+/** The property kinds, in the fixed order the plate lists them. */
+const PROPERTY_KINDS = ['build', 'sell', 'mortgage', 'unmortgage'] as const
+
+/**
+ * The verbs the plate falls back to when the server does not offer the action
+ * and therefore sends no prompt, worded like the server's own prompts.
+ */
+const PROPERTY_PROMPTS: Record<(typeof PROPERTY_KINDS)[number], string> = {
+  build: 'Construí',
+  sell: 'Vendé',
+  mortgage: 'Hipotecá',
+  unmortgage: 'Levantá la hipoteca',
+}
+
+/**
+ * The offered actions as pressable rows (S1, T12).
+ *
+ * Generic actions come first, in the server's order, expanded per option; the
+ * actions another block owns (offers, the card dialog) and the freeform ones
+ * (the trade form) are not printed here. Then every property action the viewer
+ * could take, in board order and in the fixed kind order: the ones the server
+ * offers are enabled, the rest stay printed and disabled, which is the whole
+ * point of reading their state from the view. A plate with nothing to offer
+ * does not exist, the same way the detail plate appears only with a tap.
+ */
+function actions(match: MatchState<MonopolyView>, busy: boolean): Surface | null {
+  const { view } = match
+  const entries: { id: string; label: string; enabled: boolean }[] = []
+  for (const action of view.actions) {
+    if (
+      PANEL_OWNED_ACTIONS.has(action.name) ||
+      PROPERTY_ACTIONS.has(action.name) ||
+      action.freeform
+    ) {
+      continue
+    }
+    if (action.options.length === 0) {
+      entries.push({ id: action.name, label: action.prompt, enabled: !busy })
+      continue
+    }
+    for (const option of action.options) {
+      entries.push({
+        id: `${action.name}:${option}`,
+        label: optionLabel(action, option, view.buildings),
+        enabled: !busy,
+      })
+    }
+  }
+  const own = view.players.find((player) => player.seat === view.you)
+  if (own !== undefined) {
+    for (const index of [...own.properties].sort((a, b) => a - b)) {
+      const space = spaceAt(index)
+      if (!isPurchasable(space)) continue
+      for (const kind of PROPERTY_KINDS) {
+        if ((kind === 'build' || kind === 'sell') && space.kind !== 'street') continue
+        const server = view.actions.find((action) => action.name === kind)
+        const prompt = server?.prompt ?? PROPERTY_PROMPTS[kind]
+        entries.push({
+          id: `${kind}:${index}`,
+          label: optionLabel(
+            { name: kind, prompt, options: [], freeform: false },
+            String(index),
+            view.buildings,
+          ),
+          enabled: !busy && server !== undefined && server.options.includes(String(index)),
+        })
+      }
+    }
+  }
+  if (entries.length === 0) return null
+  const rows: { id: string; label: string; enabled: boolean }[] = entries.slice(0, ACTION_ROWS)
+  if (entries.length > ACTION_ROWS) {
+    rows[ACTION_ROWS - 1] = { id: 'more', label: '…', enabled: false }
+  }
+  return {
+    id: 'actions',
+    rect: ACTIONS_RECT,
+    lines: [],
+    actions: rows.map((entry, index) => ({
+      ...entry,
+      rect: {
+        x: ACTIONS_RECT.x,
+        y: ACTIONS_RECT.y + index * ACTION_ROW,
+        width: ACTIONS_RECT.width,
+        height: ACTION_ROW,
+      },
+    })),
+  }
+}
+
+/**
  * How many lines one section plate prints before it truncates.
  *
  * The plate is 288 px tall with 18 px of padding and the painter's body line
@@ -348,6 +454,7 @@ export function buildConsole(
   match: MatchState<MonopolyView>,
   selected: number | null,
   pane: MonopolyPane = OPENING_PANE,
+  busy = false,
 ): ConsoleModel {
   const surfaces: Surface[] = [readout(match)]
   if (selected !== null) {
@@ -358,6 +465,10 @@ export function buildConsole(
   }
   if (pane === 'mesa') {
     surfaces.push(mesa(match))
+  }
+  const plate = actions(match, busy)
+  if (plate !== null) {
+    surfaces.push(plate)
   }
   surfaces.push(tabs(pane))
   return { surfaces }

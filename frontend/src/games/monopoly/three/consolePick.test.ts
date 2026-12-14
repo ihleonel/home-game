@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ConsoleModel } from '../surface'
 import { CONSOLE_SIZE } from '../console'
-import { pressedPane, surfaceAtUv, texturePoint } from './consolePick'
+import { pressedAction, pressedPane, surfaceAtUv, texturePoint } from './consolePick'
 
 /**
  * Two plates that overlap on purpose, so the rule "the last one wins" is decided
@@ -109,5 +109,71 @@ describe('pressedPane, which view a press on the printed tabs opens', () => {
 
   it('changes nothing over bare table', () => {
     expect(pressedPane(TABS_MODEL, uvOf(700, 100))).toBeNull()
+  })
+})
+
+/** The tabs band plus an actions plate with one enabled option and one dead row. */
+const ACTIONS_MODEL: ConsoleModel = {
+  surfaces: [
+    {
+      id: 'tabs',
+      rect: { x: 0, y: 0, width: 1024, height: 64 },
+      lines: [],
+      actions: [
+        {
+          id: 'tablero',
+          label: 'Tablero',
+          enabled: true,
+          rect: { x: 0, y: 0, width: 1024 / 3, height: 64 },
+        },
+      ],
+    },
+    {
+      id: 'actions',
+      rect: { x: 720, y: 352, width: 304, height: 160 },
+      lines: [],
+      actions: [
+        {
+          id: 'roll',
+          label: 'Tirá los dados',
+          enabled: true,
+          rect: { x: 720, y: 352, width: 304, height: 32 },
+        },
+        {
+          id: 'pay_income_tax:percent',
+          label: 'Elegí impuesto: percent',
+          enabled: true,
+          rect: { x: 720, y: 384, width: 304, height: 32 },
+        },
+        {
+          id: 'sell:1',
+          label: 'Vendé en Avenida Mediterráneo · +$25',
+          enabled: false,
+          rect: { x: 720, y: 416, width: 304, height: 32 },
+        },
+      ],
+    },
+  ],
+}
+
+describe('pressedAction, the action a press on the actions plate submits', () => {
+  it('submits a valueless action with a null value', () => {
+    expect(pressedAction(ACTIONS_MODEL, uvOf(800, 368))).toEqual({ name: 'roll', value: null })
+  })
+
+  it('splits an option into the action name and its value', () => {
+    expect(pressedAction(ACTIONS_MODEL, uvOf(800, 400))).toEqual({
+      name: 'pay_income_tax',
+      value: 'percent',
+    })
+  })
+
+  it('submits nothing when the row is disabled', () => {
+    expect(pressedAction(ACTIONS_MODEL, uvOf(800, 432))).toBeNull()
+  })
+
+  it('submits nothing for a press on the tabs or over bare table', () => {
+    expect(pressedAction(ACTIONS_MODEL, uvOf(10, 32))).toBeNull()
+    expect(pressedAction(ACTIONS_MODEL, uvOf(700, 100))).toBeNull()
   })
 })

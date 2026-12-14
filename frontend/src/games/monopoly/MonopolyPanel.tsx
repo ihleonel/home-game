@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactElement, ReactNode, RefObject, UIEvent } from 'react'
 import type { MatchRendererProps, MatchState } from '../registry'
-import { BOARD_SIZE, isPurchasable, spaceAt } from './board'
+import { isPurchasable, spaceAt } from './board'
 import type { ColorGroup, Space } from './board'
 import {
-  HOTEL_LEVEL,
-  MAX_HOUSE_LEVEL,
   RAILROAD_RENTS,
   UTILITY_DICE_MULTIPLIERS,
   deedFor,
-  developmentCost,
   levelLabel,
   mortgageLiftCost,
   mortgageValue,
@@ -17,7 +14,6 @@ import {
   rentForLevel,
   sellBack,
 } from './deeds'
-import type { Deed } from './deeds'
 import {
   GROUP_LABELS,
   deckLabel,
@@ -31,6 +27,13 @@ import {
 import type { CashMotion } from './cashMotion'
 import { cashAnnouncement, cashDuration, planCashMotion, shownAmount } from './cashMotion'
 import { MonopolyBoard } from './MonopolyBoard'
+import {
+  PANEL_OWNED_ACTIONS,
+  PROPERTY_ACTIONS,
+  buildPrice,
+  optionIndex,
+  optionLabel,
+} from './actions'
 import { propertyNames } from './console'
 import { OPENING_PANE, PANES, paneForKey, paneWaiting } from './panes'
 import type { MonopolyPane } from './panes'
@@ -80,26 +83,6 @@ const EMPTY_TRADE_DRAFT: MonopolyTradeDraft = {
   giveCash: 0,
   wantCash: 0,
 }
-
-/**
- * The actions another block of the panel draws, so the strip never draws them.
- *
- * The three answers to an offer have offer ids as options, so an offer's terms
- * are the only place they make sense, and ``confirm_card`` belongs to the card
- * dialog (S5 of ``monopoly-card-modal.md``): the strip is what stays on screen
- * in every view, and a second accept next to the dialog would offer the same
- * submission twice. They are never freeform, so they would otherwise be drawn.
- */
-const PANEL_OWNED_ACTIONS = new Set(['accept', 'reject', 'withdraw', 'confirm_card'])
-
-/**
- * The four actions that act on one property, and therefore belong on its card
- * (S14 of ``monopoly-view-switcher.md``).
- *
- * They are named here so the strip and the card agree on which options are the
- * card's business, and so a fifth one cannot be added to one side only.
- */
-const PROPERTY_ACTIONS = new Set(['build', 'sell', 'mortgage', 'unmortgage'])
 
 /** Board indexes in board order, without repeats (S3). */
 function boardIndexList(indexes: number[]): string {
@@ -242,64 +225,6 @@ function rentSummary(space: Space): string {
     return `Rentas impresas: ${RAILROAD_RENTS.map(formatMoney).join(' / ')} según ferrocarriles.`
   }
   return `Rentas impresas: ${UTILITY_DICE_MULTIPLIERS[0]}× los dados con uno, ${UTILITY_DICE_MULTIPLIERS[1]}× con los dos.`
-}
-
-/** The board index an option carries, or ``null`` when it is not one. */
-function optionIndex(option: string): number | null {
-  if (!/^\d+$/.test(option)) return null
-  const index = Number(option)
-  if (!Number.isInteger(index) || index < 0 || index >= BOARD_SIZE) return null
-  return index
-}
-
-/**
- * The cash one more level costs a street, whatever its current level (S3/S5).
- *
- * A house and a hotel cost the same ``houseCost``, so the price of the next
- * level is the difference between the property's development value now and one
- * level up. It is deliberately not the property's *total* value, and it never
- * guesses house versus hotel: the server does not publish that per option and
- * the client does not recompute the rule.
- */
-function buildPrice(deed: Deed, level: number): number {
-  const current = Math.min(level, MAX_HOUSE_LEVEL)
-  const next = Math.min(current + 1, HOTEL_LEVEL)
-  return developmentCost(deed, next) - developmentCost(deed, current)
-}
-
-/**
- * The label of one build or sell option (S11).
- *
- * These two actions' options are board indexes, so they are resolved through
- * the panel's own copy of the board data (``spaceAt``, ``deedFor``) instead of
- * printed raw. The prompt stays the server's verb. An option that is not a
- * street index falls back to the generic ``prompt: option`` so a malformed
- * payload degrades to a button, not a crashed screen.
- */
-function optionLabel(
-  action: MonopolyAction,
-  option: string,
-  buildings: Record<string, number>,
-): string {
-  const index = optionIndex(option)
-  if (index === null) return `${action.prompt}: ${option}`
-  const space = spaceAt(index)
-  if (!isPurchasable(space)) return `${action.prompt}: ${option}`
-  if (action.name === 'mortgage') {
-    return `${action.prompt} en ${space.name} · +${formatMoney(mortgageValue(index))}`
-  }
-  if (action.name === 'unmortgage') {
-    return `${action.prompt} en ${space.name} · −${formatMoney(mortgageLiftCost(index))}`
-  }
-  if (space.kind !== 'street') return `${action.prompt}: ${option}`
-  if (action.name === 'build') {
-    const level: number = buildings[String(index)] ?? 0
-    return `${action.prompt} en ${space.name} · ${formatMoney(buildPrice(deedFor(index), level))}`
-  }
-  if (action.name === 'sell') {
-    return `${action.prompt} en ${space.name} · +${formatMoney(sellBack(deedFor(index)))}`
-  }
-  return `${action.prompt}: ${option}`
 }
 
 /** One option a property card can draw, ready to become a button (S14). */
@@ -1110,6 +1035,8 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
           selected={selected}
           pane={pane}
           onViewChange={setPane}
+          busy={busy}
+          onAction={onAction}
           angle={angle}
           onTurnBy={(radians) => setAngle((current) => current + radians)}
         />
