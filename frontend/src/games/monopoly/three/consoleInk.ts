@@ -70,6 +70,38 @@ export const TYPE_SCALE: Readonly<
  * every pixel the hit test gives it -- and the lines run from the padding down,
  * each with its own face and ink.
  */
+/** The face of an action's label: the body size, so a button reads like the plate's text. */
+const ACTION_FACE = TYPE_SCALE.body
+
+/**
+ * Paint the pressable zones of a plate, each inside its own rect.
+ *
+ * The box is painted first and the label centred in it, over the very rectangle
+ * the hit test reads. A disabled action is the view already on screen: it keeps
+ * its box and drops to the soft ink, so the tab reads as printed rather than as
+ * a control that does nothing.
+ */
+export function paintActions(ctx: CanvasRenderingContext2D, surface: Surface): void {
+  for (const action of surface.actions) {
+    const { rect } = action
+    ctx.fillStyle = PLATE_PAPER
+    ctx.fillRect(rect.x, rect.y, rect.width, rect.height)
+    ctx.lineWidth = RULE_WIDTH
+    ctx.strokeStyle = PLATE_RULE
+    ctx.strokeRect(rect.x, rect.y, rect.width, rect.height)
+    ctx.font = `${ACTION_FACE.weight} ${ACTION_FACE.size}px ${FONT_STACK}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = action.enabled ? PLATE_INK : PLATE_SOFT
+    ctx.fillText(
+      action.label,
+      rect.x + rect.width / 2,
+      rect.y + rect.height / 2,
+      rect.width - 2 * PLATE_PADDING,
+    )
+  }
+}
+
 export function paintSurface(ctx: CanvasRenderingContext2D, surface: Surface): void {
   const { rect } = surface
   ctx.clearRect(rect.x, rect.y, rect.width, rect.height)
@@ -91,4 +123,5 @@ export function paintSurface(ctx: CanvasRenderingContext2D, surface: Surface): v
     ctx.fillStyle = type.ink
     ctx.fillText(line.text, left, baseline, maxWidth)
   }
+  paintActions(ctx, surface)
 }
