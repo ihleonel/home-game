@@ -30,6 +30,8 @@ export type DrawCall = {
   args: readonly number[]
   /** The string argument of ``fillText``, when the operation has one. */
   text?: string
+  /** The ``font`` in force when the call was made, for ``fillText``. */
+  font?: string
   /** The shadow in force when the call was made, or absent for an unlit shape. */
   shadow?: RecordedShadow
 }
@@ -67,8 +69,9 @@ export class RecordingContext {
     return this.of('fillText').map((call) => call.text ?? '')
   }
 
-  private push(op: string, args: number[] = [], text?: string, ink?: string): void {
+  private push(op: string, args: number[] = [], text?: string, ink?: string, font?: string): void {
     const call: DrawCall = { op, args, text, ink: ink ?? '' }
+    if (font !== undefined) call.font = font
     if (this.shadowBlur > 0) call.shadow = { colour: this.shadowColor, blur: this.shadowBlur }
     this.calls.push(call)
   }
@@ -154,7 +157,13 @@ export class RecordingContext {
   }
 
   fillText(text: string, x: number, y: number, maxWidth?: number): void {
-    this.push('fillText', maxWidth === undefined ? [x, y] : [x, y, maxWidth], text, this.fillStyle)
+    this.push(
+      'fillText',
+      maxWidth === undefined ? [x, y] : [x, y, maxWidth],
+      text,
+      this.fillStyle,
+      this.font,
+    )
   }
 
   measureText(text: string): TextMetrics {
