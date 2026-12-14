@@ -249,9 +249,17 @@ const PROPERTY_PROMPTS: Record<(typeof PROPERTY_KINDS)[number], string> = {
  * point of reading their state from the view. A plate with nothing to offer
  * does not exist, the same way the detail plate appears only with a tap.
  */
-function actions(match: MatchState<MonopolyView>, busy: boolean): Surface | null {
+function actions(
+  match: MatchState<MonopolyView>,
+  busy: boolean,
+  tradeOpen: boolean,
+): Surface | null {
   const { view } = match
+  const own = view.players.find((player) => player.seat === view.you)
   const entries: { id: string; label: string; enabled: boolean }[] = []
+  if (own !== undefined && view.actions.some((action) => action.name === 'propose') && !tradeOpen) {
+    entries.push({ id: 'trade:open', label: 'Comercio', enabled: !busy })
+  }
   for (const action of view.actions) {
     if (
       PANEL_OWNED_ACTIONS.has(action.name) ||
@@ -272,7 +280,6 @@ function actions(match: MatchState<MonopolyView>, busy: boolean): Surface | null
       })
     }
   }
-  const own = view.players.find((player) => player.seat === view.you)
   if (own !== undefined) {
     for (const index of [...own.properties].sort((a, b) => a - b)) {
       const space = spaceAt(index)
@@ -455,6 +462,7 @@ export function buildConsole(
   selected: number | null,
   pane: MonopolyPane = OPENING_PANE,
   busy = false,
+  tradeOpen = false,
 ): ConsoleModel {
   const surfaces: Surface[] = [readout(match)]
   if (selected !== null) {
@@ -466,7 +474,7 @@ export function buildConsole(
   if (pane === 'mesa') {
     surfaces.push(mesa(match))
   }
-  const plate = actions(match, busy)
+  const plate = actions(match, busy, tradeOpen)
   if (plate !== null) {
     surfaces.push(plate)
   }

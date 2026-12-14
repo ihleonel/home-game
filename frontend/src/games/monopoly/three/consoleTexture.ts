@@ -29,8 +29,12 @@ const ANISOTROPY = 8
  * or disappear between two states of a match, and a repaint must not leave the
  * old one under bare table.
  */
-export function paintConsole(ctx: CanvasRenderingContext2D, model: ConsoleModel): void {
-  ctx.clearRect(0, 0, CONSOLE_SIZE.width, CONSOLE_SIZE.height)
+export function paintConsole(
+  ctx: CanvasRenderingContext2D,
+  model: ConsoleModel,
+  size: { width: number; height: number } = CONSOLE_SIZE,
+): void {
+  ctx.clearRect(0, 0, size.width, size.height)
   for (const surface of model.surfaces) {
     paintSurface(ctx, surface)
   }
@@ -43,12 +47,15 @@ export function paintConsole(ctx: CanvasRenderingContext2D, model: ConsoleModel)
  * content would only hold one entry; the caller owns the texture and disposes it
  * when it stops using it.
  */
-export function consoleTexture(model: ConsoleModel): CanvasTexture {
+export function consoleTexture(
+  model: ConsoleModel,
+  size: { width: number; height: number } = CONSOLE_SIZE,
+): CanvasTexture {
   const canvas = document.createElement('canvas')
-  canvas.width = CONSOLE_SIZE.width
-  canvas.height = CONSOLE_SIZE.height
+  canvas.width = size.width
+  canvas.height = size.height
   const ctx = canvas.getContext('2d')
   if (ctx === null) throw new Error('no 2d context for the console atlas')
-  paintConsole(ctx, model)
+  paintConsole(ctx, model, size)
   return toTexture(canvas, ANISOTROPY)
 }

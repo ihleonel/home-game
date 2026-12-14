@@ -75,8 +75,9 @@ function consoleOf(
   selected: number | null = null,
   pane: MonopolyPane = 'tablero',
   busy = false,
+  tradeOpen = false,
 ): ReturnType<typeof buildConsole> {
-  return buildConsole(match, selected, pane, busy)
+  return buildConsole(match, selected, pane, busy, tradeOpen)
 }
 
 /** The printed rent schedule of Avenida Mediterráneo, in the deed's order. */
@@ -625,7 +626,9 @@ describe('buildConsole, the actions plate', () => {
       'tablero',
     )
 
-    expect(model.surfaces.map((surface) => surface.id)).toEqual(['readout', 'tabs'])
+    const plate = model.surfaces.find((surface) => surface.id === 'actions')
+
+    expect(plate?.actions.map((action) => action.id)).toEqual(['trade:open'])
   })
 
   it('disables every row while the panel is busy', () => {
@@ -664,5 +667,53 @@ describe('buildConsole, the actions plate', () => {
       },
       { id: 'more', label: '…', enabled: false, rect: row(4) },
     ])
+  })
+})
+
+describe('buildConsole, the open-trade row', () => {
+  const propose = { name: 'propose', prompt: 'Proponé', options: [], freeform: true }
+  const row = (index: number) => ({ x: 720, y: 352 + index * 32, width: 304, height: 32 })
+
+  it('offers a Comercio row first while a trade can be proposed and none is open', () => {
+    const model = consoleOf(
+      matchWith('seat-0', {
+        players: [{ ...player('seat-0'), properties: [1] }, player('seat-1')],
+        actions: [
+          propose,
+          { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+        ],
+      }),
+    )
+    const plate = model.surfaces.find((surface) => surface.id === 'actions')
+
+    expect(plate?.actions.slice(0, 2)).toEqual([
+      { id: 'trade:open', label: 'Comercio', enabled: true, rect: row(0) },
+      { id: 'roll', label: 'Tirá los dados', enabled: true, rect: row(1) },
+    ])
+  })
+
+  it('leaves the Comercio row out once the trade plate is open', () => {
+    const model = consoleOf(
+      matchWith('seat-0', {
+        players: [{ ...player('seat-0'), properties: [1] }, player('seat-1')],
+        actions: [propose],
+      }),
+      null,
+      'tablero',
+      false,
+      true,
+    )
+
+    const plate = model.surfaces.find((surface) => surface.id === 'actions')
+
+    expect(plate?.actions.some((action) => action.id === 'trade:open')).toBe(false)
+  })
+
+  it('offers no Comercio row without a seat or without the propose action', () => {
+    const spectator = consoleOf(matchWith('seat-0', { you: undefined, actions: [propose] }))
+    const noPropose = consoleOf(matchWith('seat-0', { actions: [] }))
+
+    expect(spectator.surfaces.some((surface) => surface.id === 'actions')).toBe(false)
+    expect(noPropose.surfaces.some((surface) => surface.id === 'actions')).toBe(false)
   })
 })

@@ -7,8 +7,9 @@ import type { MatchState } from '../registry'
 import { BOARD } from './board'
 import { SEAT_TONES } from './display'
 import { MonopolyPanel, MonopolyPanelLayout } from './MonopolyPanel'
-import type { CapitalStrip, MonopolyTradeDraft } from './MonopolyPanel'
+import type { CapitalStrip } from './MonopolyPanel'
 import type { MonopolyPane } from './panes'
+import type { MonopolyTradeDraft } from './trade'
 import type { CashMotion } from './cashMotion'
 import type { MonopolyAction, MonopolyOffer, MonopolyPlayer, MonopolyView } from './view'
 
@@ -1902,5 +1903,64 @@ describe('the capital beside the seats', () => {
     // change of the match would be announced to nobody.
     const [quiet] = elementsWithClass(view(), 'monopoly-cash-announce')
     expect(textContentOf(quiet)).toBe('')
+  })
+})
+
+describe('the trade cash fields in the accessible mirror', () => {
+  const propose: MonopolyAction = {
+    name: 'propose',
+    prompt: 'Proponé',
+    options: [],
+    freeform: true,
+  }
+
+  it('keeps two number inputs bound to the draft, one per side', () => {
+    const changes: MonopolyTradeDraft[] = []
+    const trade: MonopolyTradeDraft = {
+      ...tradeDraft(),
+      receiver: 'seat-1',
+      giveCash: 40,
+      wantCash: 15,
+    }
+    const options = {
+      boardScene: <span>escena</span>,
+      trade,
+      onTradeChange: (next: MonopolyTradeDraft) => changes.push(next),
+    }
+    const rawView = view({ actions: [propose] })
+    const mirror = elementsWithClass(rawView, 'monopoly-table-mirror', options)
+    const mirrored = mirror.flatMap((element) => hostElements(element))
+    const give = mirrored.find((element) => classesOf(element).includes('monopoly-trade-give-cash'))
+    const want = mirrored.find((element) => classesOf(element).includes('monopoly-trade-want-cash'))
+
+    expect(give?.props).toMatchObject({
+      id: 'monopoly-trade-give-cash',
+      type: 'number',
+      value: 40,
+      max: 1500,
+    })
+    expect(want?.props).toMatchObject({
+      id: 'monopoly-trade-want-cash',
+      type: 'number',
+      value: 15,
+      max: 1200,
+    })
+
+    ;(give?.props as { onChange?: (event: { target: { value: string } }) => void })?.onChange?.({
+      target: { value: '9999' },
+    })
+    expect(changes).toEqual([{ ...trade, giveCash: 1500 }])
+  })
+
+  it('leaves the inputs out while the server does not offer the trade', () => {
+    const options = { boardScene: <span>escena</span> }
+
+    const mirrored = elementsWithClass(view({ actions: [] }), 'monopoly-table-mirror', options).flatMap(
+      (element) => hostElements(element),
+    )
+
+    expect(mirrored.some((element) => classesOf(element).includes('monopoly-trade-give-cash'))).toBe(
+      false,
+    )
   })
 })

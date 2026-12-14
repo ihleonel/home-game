@@ -39,8 +39,17 @@ import {
   turnToFace,
 } from './camera'
 import type { Point3 } from './camera'
-import { pressedAction, pressedPane } from './consolePick'
+import { pressedAction, pressedPane, pressedTrade } from './consolePick'
 import type { MonopolyPane } from '../panes'
+import {
+  EMPTY_TRADE_DRAFT,
+  TRADE_SIZE,
+  applyTradePress,
+  buildTrade,
+  composeTradeValue,
+  tradeCandidates,
+} from '../trade'
+import type { MonopolyTradeDraft } from '../trade'
 import { toTexture } from './canvasTexture'
 import { DICE_TOTAL_MS } from './dice'
 import { Dice3D } from './Dice3D'
@@ -938,6 +947,10 @@ export function MonopolyTable3D({
   pane = 'tablero',
   onViewChange,
   onAction,
+  trade = EMPTY_TRADE_DRAFT,
+  tradeOpen = false,
+  onTradeChange,
+  onTradeOpenChange,
 }: {
   match: MatchState<MonopolyView>
   seat: number
@@ -951,6 +964,12 @@ export function MonopolyTable3D({
   busy?: boolean
   /** Submits the action a press on the actions plate resolved to. */
   onAction?: (name: string, value: string | null) => void
+  /** The trade draft as the panel holds it (S3, T13). */
+  trade?: MonopolyTradeDraft
+  /** Whether the elevated trade plate is open. */
+  tradeOpen?: boolean
+  onTradeChange?: (next: MonopolyTradeDraft) => void
+  onTradeOpenChange?: (open: boolean) => void
   /**
    * How far the table has been turned, in radians, clockwise (V3, X7).
    *
@@ -1007,12 +1026,14 @@ export function MonopolyTable3D({
   // The console's content, read from the same view the board draws. Rebuilt when
   // the match, the open space or the section changes, and nowhere else.
   const consoleModel = useMemo(
-    () => buildConsole(match, selected, pane, busy),
-    [match, selected, pane, busy],
+    () => buildConsole(match, selected, pane, busy, tradeOpen),
+    [match, selected, pane, busy, tradeOpen],
   )
+  // The elevated trade plate: its own model in its own texture size.
+  const tradeModel = useMemo(() => buildTrade(match, trade, busy), [match, trade, busy])
 
   return (
-    <div className="monopoly-table3d" {...turning.handlers}>
+    <div aria-hidden="true" className="monopoly-table3d" {...turning.handlers}>
       {/*
         S11 said the board does not animate, and the table used to render on
         demand: a click or a texture arriving invalidated a frame and nothing else
@@ -1089,13 +1110,48 @@ export function MonopolyTable3D({
                 return
               }
               const submitted = pressedAction(consoleModel, uv)
-              if (submitted !== null) onAction?.(submitted.name, submitted.value)
+              if (submitted === null) return
+              if (submitted.name === 'trade' && submitted.value === 'open') {
+                onTradeOpenChange?.(true)
+                return
+              }
+              onAction?.(submitted.name, submitted.value)
             }}
             position={CONSOLE_PLACE.position}
             width={CONSOLE_PLACE.width}
           />
         </TurningBoard>
 
+        {/* The elevated trade plate (S3, T13): its own texture above the table,
+            outside the turning board so the form does not spin with it. */}
+        {tradeOpen && (
+          <Console3D
+            model={tradeModel}
+            onPress={(uv) => {
+              const press = pressedTrade(tradeModel, uv)
+              if (press === null) return
+              if (press.kind === 'close') {
+                onTradeOpenChange?.(false)
+                return
+              }
+              if (press.kind === 'send') {
+                const composed = composeTradeValue(trade)
+                if (composed !== null) onAction?.('propose', composed)
+                return
+              }
+              if (press.kind === 'cash') {
+                const id =
+                  press.side === 'give' ? 'monopoly-trade-give-cash' : 'monopoly-trade-want-cash'
+                document.getElementById(id)?.focus()
+                return
+              }
+              onTradeChange?.(applyTradePress(trade, tradeCandidates(match.view), press))
+            }}
+            position={[BOARD_CENTER.x, BOARD_TOP + 2.4, BOARD_CENTER.z]}
+            size={TRADE_SIZE}
+            width={7}
+          />
+        )}
       </Canvas>
     </div>
   )

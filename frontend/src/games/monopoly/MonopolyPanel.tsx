@@ -34,6 +34,13 @@ import {
   optionIndex,
   optionLabel,
 } from './actions'
+import {
+  EMPTY_TRADE_DRAFT,
+  clampedCash,
+  composeTradeValue,
+  toggleIndex,
+} from './trade'
+import type { MonopolyTradeDraft } from './trade'
 import { propertyNames } from './console'
 import { OPENING_PANE, PANES, paneForKey, paneWaiting } from './panes'
 import type { MonopolyPane } from './panes'
@@ -57,69 +64,6 @@ function paneTabId(pane: MonopolyPane): string {
 /** The id of a view's panel, and the one its tab controls (S1). */
 function panePanelId(pane: MonopolyPane): string {
   return `monopoly-pane-${pane}`
-}
-
-/**
- * The draft the negotiation block composes (S11).
- *
- * It is only the client's draft of one ``propose`` value: the receiver, the
- * properties to hand over and to ask for, and the two amounts. It never decides
- * whether the trade is legal -- S4 does that on the server -- and it is thrown
- * away once the composed value is submitted.
- */
-export type MonopolyTradeDraft = {
-  receiver: string | null
-  give: number[]
-  want: number[]
-  giveCash: number
-  wantCash: number
-}
-
-/** The draft a screen opens on: no receiver, nothing marked, no cash. */
-const EMPTY_TRADE_DRAFT: MonopolyTradeDraft = {
-  receiver: null,
-  give: [],
-  want: [],
-  giveCash: 0,
-  wantCash: 0,
-}
-
-/** Board indexes in board order, without repeats (S3). */
-function boardIndexList(indexes: number[]): string {
-  return [...new Set(indexes)].sort((left, right) => left - right).join(',')
-}
-
-/**
- * Compose the canonical ``propose`` value (S3) from a draft, or ``null`` when
- * no receiver was picked yet.
- *
- * The grammar is the server's contract, not a rule this panel enforces:
- * comma-separated board indexes in board order with no spaces, integer amounts
- * never below zero, and the two sides joined by ``|``. The block composes
- * exactly this string and the server is free to reject it (S4).
- */
-function composeTradeValue(draft: MonopolyTradeDraft): string | null {
-  if (draft.receiver === null) return null
-  const giveCash = Math.max(0, Math.trunc(draft.giveCash))
-  const wantCash = Math.max(0, Math.trunc(draft.wantCash))
-  return (
-    `to=${draft.receiver};give=${boardIndexList(draft.give)};cash=${giveCash}` +
-    `|want=${boardIndexList(draft.want)};cash=${wantCash}`
-  )
-}
-
-/** Add or remove one board index from a draft selection. */
-function toggleIndex(indexes: number[], index: number): number[] {
-  return indexes.includes(index)
-    ? indexes.filter((candidate) => candidate !== index)
-    : [...indexes, index]
-}
-
-/** An amount from a number input, clamped to ``[0, max]``; empty reads ``0``. */
-function clampedCash(raw: string, max: number): number {
-  const parsed = Number.parseInt(raw, 10)
-  if (Number.isNaN(parsed)) return 0
-  return Math.min(Math.max(parsed, 0), Math.max(max, 0))
 }
 
 /** The values the server offered for one action, or an empty set. */
@@ -1012,6 +956,7 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
   const [selected, setSelected] = useState<number | null>(null)
   const [trade, setTrade] = useState<MonopolyTradeDraft>(EMPTY_TRADE_DRAFT)
   const [pane, setPane] = useState<MonopolyPane>(OPENING_PANE)
+  const [tradeOpen, setTradeOpen] = useState(false)
   const [angle, setAngle] = useState(0)
   const rollsScroll = useRollsScroll(match.view.rolls)
   const capital = useCashMotion(match.view.players, match)
@@ -1037,6 +982,10 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
           onViewChange={setPane}
           busy={busy}
           onAction={onAction}
+          trade={trade}
+          tradeOpen={tradeOpen}
+          onTradeChange={setTrade}
+          onTradeOpenChange={setTradeOpen}
           angle={angle}
           onTurnBy={(radians) => setAngle((current) => current + radians)}
         />
@@ -1312,6 +1261,10 @@ export function MonopolyPanelLayout({
   const ownName = typeof view.you === 'string' ? seatName(match, view.you) : null
   const ownTone = typeof view.you === 'string' ? seatTone(seatIndexOf(match.roster, view.you)) : null
   const canPropose = view.actions.some((action) => action.name === 'propose')
+  const tradeReceiver =
+    trade.receiver === null
+      ? null
+      : (view.players.find((player) => player.seat === trade.receiver) ?? null)
   const genericActions = view.actions.filter(
     (action) => !PANEL_OWNED_ACTIONS.has(action.name),
   )
@@ -1402,6 +1355,43 @@ export function MonopolyPanelLayout({
           would take away both the tab order and the announcement.
         */}
         <div className="monopoly-table-mirror">
+          {own !== null && canPropose && (
+            <>
+              {/* S3: the numeric trade fields live in the mirror. The canvas
+                  paints the draft's value; these inputs take the typing, the
+                  focus and the IME. */}
+              <input
+                className="monopoly-trade-cash monopoly-trade-give-cash"
+                disabled={busy}
+                id="monopoly-trade-give-cash"
+                max={Math.max(own.cash, 0)}
+                min={0}
+                onChange={(event) =>
+                  onTradeChange({ ...trade, giveCash: clampedCash(event.target.value, own.cash) })
+                }
+                type="number"
+                value={trade.giveCash}
+              />
+              <input
+                className="monopoly-trade-cash monopoly-trade-want-cash"
+                disabled={busy}
+                id="monopoly-trade-want-cash"
+                max={Math.max(tradeReceiver === null ? 0 : tradeReceiver.cash, 0)}
+                min={0}
+                onChange={(event) =>
+                  onTradeChange({
+                    ...trade,
+                    wantCash: clampedCash(
+                      event.target.value,
+                      tradeReceiver === null ? 0 : tradeReceiver.cash,
+                    ),
+                  })
+                }
+                type="number"
+                value={trade.wantCash}
+              />
+            </>
+          )}
           <MonopolyBoard
             centre="print"
             match={match}

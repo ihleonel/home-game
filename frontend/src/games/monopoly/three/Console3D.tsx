@@ -28,6 +28,8 @@ type Console3DProps = {
   position: [number, number, number]
   /** Width of the plate in board units; its height follows the texture's aspect. */
   width: number
+  /** The texture's own size in pixels; the console's atlas unless told otherwise. */
+  size?: { width: number; height: number }
   rotation?: [number, number, number]
   /**
    * Where a press landed on the plate, in the plane's ``uv``. When absent the
@@ -37,15 +39,16 @@ type Console3DProps = {
   onPress?: (uv: UvPoint) => void
 }
 
-/** The plate's height for a given width, so the atlas is never stretched. */
-function plateHeight(width: number): number {
-  return (width * CONSOLE_SIZE.height) / CONSOLE_SIZE.width
+/** The plate's height for a given width, so the texture is never stretched. */
+function plateHeight(width: number, size: { width: number; height: number }): number {
+  return (width * size.height) / size.width
 }
 
 export function Console3D({
   model,
   position,
   width,
+  size = CONSOLE_SIZE,
   rotation = [-Math.PI / 2, 0, 0],
   onPress,
 }: Console3DProps) {
@@ -55,7 +58,7 @@ export function Console3D({
   // object a poll brings with the same match.
   const key = useMemo(() => JSON.stringify(model), [model])
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const texture = useMemo(() => consoleTexture(model), [key])
+  const texture = useMemo(() => consoleTexture(model, size), [key, size.width, size.height])
 
   // A texture per state of the match would leak one 1024x512 canvas each time;
   // the set a repaint replaced leaves after the commit that replaced it, because
@@ -77,7 +80,7 @@ export function Console3D({
       receiveShadow
       rotation={rotation}
     >
-      <planeGeometry args={[width, plateHeight(width)]} />
+      <planeGeometry args={[width, plateHeight(width, size)]} />
       <meshStandardMaterial map={texture} roughness={0.9} />
     </mesh>
   )
