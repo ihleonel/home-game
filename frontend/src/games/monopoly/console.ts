@@ -198,6 +198,130 @@ function detail(match: MatchState<MonopolyView>, selected: number): Surface {
 }
 
 /**
+ * The printed names of a set of board indexes, or ``nada`` when there are none.
+ *
+ * Shared by the table's offers block and the console's table plate so the two
+ * readers spell a property set the same way.
+ */
+export function propertyNames(indexes: number[]): string {
+  if (indexes.length === 0) return 'nada'
+  return indexes.map((index) => spaceAt(index).name).join(', ')
+}
+
+/**
+ * How many lines one section plate prints before it truncates.
+ *
+ * The plate is 288 px tall with 18 px of padding and the painter's body line
+ * advances 30.8 px, so a title plus six body lines is the most that fits inside
+ * the border (S7: the model decides the cut, the painter never clips).
+ */
+export const PANE_MAX_LINES = 7
+
+/** A plate's lines cut to the budget, the last one an ellipsis when it overflows. */
+function capped(lines: SurfaceText[]): SurfaceText[] {
+  if (lines.length <= PANE_MAX_LINES) return lines
+  return [...lines.slice(0, PANE_MAX_LINES - 1), { text: '…', role: 'body' }]
+}
+
+/**
+ * The seat's own estate as a compact plate (S1, T11): the wallet view's facts
+ * and one line per property in board order.
+ */
+function cartera(match: MatchState<MonopolyView>): Surface {
+  const { view } = match
+  const own = view.players.find((player) => player.seat === view.you) ?? null
+  const lines: SurfaceText[] = [{ text: 'Tu situación', role: 'title' }]
+  if (own === null) {
+    lines.push({ text: 'Estás como espectador.', role: 'body' })
+  } else {
+    lines.push({ text: `Capital: ${formatMoney(own.cash)}`, role: 'body' })
+    if (own.in_jail) {
+      lines.push({
+        text: `En la cárcel (${own.jail_turns} ${own.jail_turns === 1 ? 'turno' : 'turnos'})`,
+        role: 'body',
+      })
+    }
+    if (own.jail_cards > 0) {
+      lines.push({ text: `Cartas de «Salí de la cárcel gratis»: ${own.jail_cards}`, role: 'body' })
+    }
+    lines.push({ text: 'Tus propiedades', role: 'label' })
+    if (own.properties.length === 0) {
+      lines.push({ text: 'Todavía no tenés propiedades.', role: 'body' })
+    } else {
+      for (const index of [...own.properties].sort((a, b) => a - b)) {
+        const level = view.buildings[String(index)]
+        const suffix = level === undefined ? '' : ` · ${levelLabel(level)}`
+        const mortgaged = view.mortgaged[String(index)] === true ? ' · Hipotecada' : ''
+        lines.push({ text: `${spaceAt(index).name}${suffix}${mortgaged}`, role: 'body' })
+      }
+    }
+  }
+  return { id: 'pane', rect: CARTERA_RECT, lines: capped(lines), actions: [] }
+}
+
+/**
+ * The whole table as a compact plate (S1, T11): the roster, the bank, the open
+ * auction and the open offers. The trade form is a form and lands with the
+ * mirror inputs (T13), so it prints nothing here yet.
+ */
+function mesa(match: MatchState<MonopolyView>): Surface {
+  const { view } = match
+  const lines: SurfaceText[] = [{ text: 'Mesa', role: 'title' }]
+  for (const player of view.players) {
+    const name = seatName(match, player.seat)
+    const you = player.seat === view.you ? ' (tú)' : ''
+    const jail = player.in_jail ? ' · En la cárcel' : ''
+    const out = player.eliminated ? ' · Fuera de la partida' : ''
+    lines.push({
+      text: `${name}${you} · ${formatMoney(player.cash)} · ${spaceAt(player.position).name}${jail}${out}`,
+      role: 'body',
+    })
+  }
+  if (view.bank !== null) {
+    lines.push({ text: `Casas: ${view.bank.houses} · Hoteles: ${view.bank.hotels}`, role: 'body' })
+  }
+  if (view.auction !== null) {
+    const { auction } = view
+    const noBids = auction.high_bid === 0 && auction.high_bidder === null
+    lines.push({ text: `Subasta de ${spaceAt(auction.space).name}`, role: 'body' })
+    lines.push({
+      text: `Puja más alta: ${noBids ? 'Todavía no hay pujas.' : formatMoney(auction.high_bid)}`,
+      role: 'body',
+    })
+    if (auction.high_bidder !== null) {
+      const you = auction.high_bidder === view.you ? ' (tú)' : ''
+      lines.push({
+        text: `Mayor postor: ${seatName(match, auction.high_bidder)}${you}`,
+        role: 'body',
+      })
+    }
+    const waiting = auction.waiting_for.map((seat) => seatName(match, seat))
+    lines.push({
+      text:
+        waiting.length === 0
+          ? 'No queda nadie por pujar.'
+          : `Esperando la puja de ${waiting.join(', ')}.`,
+      role: 'body',
+    })
+  }
+  for (const offer of view.offers) {
+    const proposer = seatName(match, offer.proposer)
+    lines.push({
+      text: `${proposer} entrega ${propertyNames(offer.give.properties)} y ${formatMoney(offer.give.cash)}.`,
+      role: 'body',
+    })
+    lines.push({
+      text: `${proposer} pide ${propertyNames(offer.want.properties)} y ${formatMoney(offer.want.cash)}.`,
+      role: 'body',
+    })
+    if (!offer.valid) {
+      lines.push({ text: 'Ya no es aceptable.', role: 'body' })
+    }
+  }
+  return { id: 'pane', rect: MESA_RECT, lines: capped(lines), actions: [] }
+}
+
+/**
  * The three views as pressable tabs, one third of the top band each.
  *
  * The open view is ``enabled: false``: its tab is printed as the one the table
@@ -228,6 +352,12 @@ export function buildConsole(
   const surfaces: Surface[] = [readout(match)]
   if (selected !== null) {
     surfaces.push(detail(match, selected))
+  }
+  if (pane === 'cartera') {
+    surfaces.push(cartera(match))
+  }
+  if (pane === 'mesa') {
+    surfaces.push(mesa(match))
   }
   surfaces.push(tabs(pane))
   return { surfaces }

@@ -31,6 +31,7 @@ import {
 import type { CashMotion } from './cashMotion'
 import { cashAnnouncement, cashDuration, planCashMotion, shownAmount } from './cashMotion'
 import { MonopolyBoard } from './MonopolyBoard'
+import { propertyNames } from './console'
 import { OPENING_PANE, PANES, paneForKey, paneWaiting } from './panes'
 import type { MonopolyPane } from './panes'
 import { MonopolyTable3D } from './three/MonopolyTable3D'
@@ -136,12 +137,6 @@ function clampedCash(raw: string, max: number): number {
   const parsed = Number.parseInt(raw, 10)
   if (Number.isNaN(parsed)) return 0
   return Math.min(Math.max(parsed, 0), Math.max(max, 0))
-}
-
-/** The printed names of a set of board indexes, or ``nada`` when there are none. */
-function propertyNames(indexes: number[]): string {
-  if (indexes.length === 0) return 'nada'
-  return indexes.map((index) => spaceAt(index).name).join(', ')
 }
 
 /** The values the server offered for one action, or an empty set. */

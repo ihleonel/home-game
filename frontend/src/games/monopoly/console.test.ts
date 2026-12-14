@@ -297,3 +297,229 @@ describe('buildConsole, the printed tabs', () => {
     expect(actionAt(model, { x: 512, y: 400 })).toBeNull()
   })
 })
+
+describe('buildConsole, the wallet plate', () => {
+  it('prints the seat situation in the cartera rect when that view is open', () => {
+    const model = consoleOf(matchWith('seat-0'), null, 'cartera')
+    const plate = model.surfaces.find((surface) => surface.id === 'pane')
+
+    expect(model.surfaces.map((surface) => surface.id)).toEqual(['readout', 'pane', 'tabs'])
+    expect(plate).toEqual({
+      id: 'pane',
+      rect: { x: 320, y: 64, width: 320, height: 288 },
+      lines: [
+        { text: 'Tu situación', role: 'title' },
+        { text: 'Capital: $1.500', role: 'body' },
+        { text: 'Tus propiedades', role: 'label' },
+        { text: 'Todavía no tenés propiedades.', role: 'body' },
+      ],
+      actions: [],
+    })
+  })
+
+  it('prints the spectator line when the viewer has no seat', () => {
+    const model = consoleOf(matchWith('seat-0', { you: undefined }), null, 'cartera')
+    const plate = model.surfaces.find((surface) => surface.id === 'pane')
+
+    expect(plate?.lines).toEqual([
+      { text: 'Tu situación', role: 'title' },
+      { text: 'Estás como espectador.', role: 'body' },
+    ])
+  })
+
+  it('prints the jail sentence in the singular and the plural', () => {
+    const jailed = (turns: number) =>
+      matchWith('seat-0', {
+        players: [{ ...player('seat-0'), in_jail: true, jail_turns: turns }, player('seat-1')],
+      })
+    const jailLine = (turns: number) =>
+      consoleOf(jailed(turns), null, 'cartera')
+        .surfaces.find((surface) => surface.id === 'pane')
+        ?.lines.find((line) => line.text.startsWith('En la cárcel'))
+
+    expect(jailLine(1)).toEqual({ text: 'En la cárcel (1 turno)', role: 'body' })
+    expect(jailLine(2)).toEqual({ text: 'En la cárcel (2 turnos)', role: 'body' })
+  })
+
+  it('prints the jail cards only while the seat holds any', () => {
+    const cards = (held: number) =>
+      matchWith('seat-0', {
+        players: [{ ...player('seat-0'), jail_cards: held }, player('seat-1')],
+      })
+    const cardLine = (held: number) =>
+      consoleOf(cards(held), null, 'cartera')
+        .surfaces.find((surface) => surface.id === 'pane')
+        ?.lines.find((line) => line.text.startsWith('Cartas'))
+
+    expect(cardLine(1)).toEqual({
+      text: 'Cartas de «Salí de la cárcel gratis»: 1',
+      role: 'body',
+    })
+    expect(cardLine(0)).toBeUndefined()
+  })
+
+  it('prints one line per property in board order, with its buildings and mortgage', () => {
+    const model = consoleOf(
+      matchWith('seat-0', {
+        players: [{ ...player('seat-0'), properties: [3, 1] }, player('seat-1')],
+        buildings: { '1': 2 },
+        mortgaged: { '3': true },
+      }),
+      null,
+      'cartera',
+    )
+    const plate = model.surfaces.find((surface) => surface.id === 'pane')
+
+    expect(plate?.lines).toEqual([
+      { text: 'Tu situación', role: 'title' },
+      { text: 'Capital: $1.500', role: 'body' },
+      { text: 'Tus propiedades', role: 'label' },
+      { text: 'Avenida Mediterráneo · 2 casas', role: 'body' },
+      { text: 'Avenida Báltica · Hipotecada', role: 'body' },
+    ])
+  })
+
+  it('truncates with an ellipsis when the content does not fit the plate', () => {
+    const model = consoleOf(
+      matchWith('seat-0', {
+        players: [{ ...player('seat-0'), properties: [1, 3, 5, 6, 8, 9, 11] }, player('seat-1')],
+      }),
+      null,
+      'cartera',
+    )
+    const plate = model.surfaces.find((surface) => surface.id === 'pane')
+
+    expect(plate?.lines).toEqual([
+      { text: 'Tu situación', role: 'title' },
+      { text: 'Capital: $1.500', role: 'body' },
+      { text: 'Tus propiedades', role: 'label' },
+      { text: 'Avenida Mediterráneo', role: 'body' },
+      { text: 'Avenida Báltica', role: 'body' },
+      { text: 'Ferrocarril Reading', role: 'body' },
+      { text: '…', role: 'body' },
+    ])
+  })
+})
+
+describe('buildConsole, the table plate', () => {
+  const offer = {
+    id: '1',
+    proposer: 'seat-0',
+    receiver: 'seat-1',
+    give: { properties: [1], cash: 100 },
+    want: { properties: [5], cash: 0 },
+    valid: true,
+  }
+
+  const plateOf = (match: MatchState<MonopolyView>) =>
+    consoleOf(match, null, 'mesa').surfaces.find((surface) => surface.id === 'pane')
+
+  it('prints the roster in the mesa rect when that view is open', () => {
+    const model = consoleOf(
+      matchWith('seat-0', {
+        players: [
+          { ...player('seat-0'), position: 1 },
+          { ...player('seat-1'), cash: 1200, in_jail: true, jail_turns: 2 },
+        ],
+      }),
+      null,
+      'mesa',
+    )
+    const plate = model.surfaces.find((surface) => surface.id === 'pane')
+
+    expect(model.surfaces.map((surface) => surface.id)).toEqual(['readout', 'pane', 'tabs'])
+    expect(plate).toEqual({
+      id: 'pane',
+      rect: { x: 0, y: 64, width: 320, height: 288 },
+      lines: [
+        { text: 'Mesa', role: 'title' },
+        { text: 'Ana (tú) · $1.500 · Avenida Mediterráneo', role: 'body' },
+        { text: 'Beto · $1.200 · GO · En la cárcel', role: 'body' },
+      ],
+      actions: [],
+    })
+  })
+
+  it('marks a seat that is out of the game', () => {
+    const plate = plateOf(
+      matchWith('seat-0', {
+        players: [player('seat-0'), { ...player('seat-1'), eliminated: true }],
+      }),
+    )
+
+    expect(plate?.lines).toContainEqual({
+      text: 'Beto · $1.500 · GO · Fuera de la partida',
+      role: 'body',
+    })
+  })
+
+  it('prints the bank houses and hotels only while a bank is open', () => {
+    const withBank = plateOf(matchWith('seat-0', { bank: { houses: 4, hotels: 1 } }))
+    const without = plateOf(matchWith('seat-0'))
+
+    expect(withBank?.lines).toContainEqual({ text: 'Casas: 4 · Hoteles: 1', role: 'body' })
+    expect(without?.lines.some((line) => line.text.startsWith('Casas'))).toBe(false)
+  })
+
+  it('prints the open auction with its space, bid, bidder and who is waited on', () => {
+    const plate = plateOf(
+      matchWith('seat-0', {
+        auction: { space: 3, high_bid: 120, high_bidder: 'seat-0', waiting_for: ['seat-1'] },
+      }),
+    )
+
+    expect(plate?.lines.slice(3)).toEqual([
+      { text: 'Subasta de Avenida Báltica', role: 'body' },
+      { text: 'Puja más alta: $120', role: 'body' },
+      { text: 'Mayor postor: Ana (tú)', role: 'body' },
+      { text: 'Esperando la puja de Beto.', role: 'body' },
+    ])
+  })
+
+  it('prints an auction with no bids yet and nobody left to bid', () => {
+    const plate = plateOf(
+      matchWith('seat-0', {
+        auction: { space: 1, high_bid: 0, high_bidder: null, waiting_for: [] },
+      }),
+    )
+
+    expect(plate?.lines).toContainEqual({
+      text: 'Puja más alta: Todavía no hay pujas.',
+      role: 'body',
+    })
+    expect(plate?.lines).toContainEqual({ text: 'No queda nadie por pujar.', role: 'body' })
+    expect(plate?.lines.some((line) => line.text.startsWith('Mayor postor'))).toBe(false)
+  })
+
+  it('prints an open offer as its two sides and marks a stale one', () => {
+    const plate = plateOf(matchWith('seat-0', { offers: [{ ...offer, valid: false }] }))
+
+    expect(plate?.lines).toEqual([
+      { text: 'Mesa', role: 'title' },
+      { text: 'Ana (tú) · $1.500 · GO', role: 'body' },
+      { text: 'Beto · $1.500 · GO', role: 'body' },
+      { text: 'Ana entrega Avenida Mediterráneo y $100.', role: 'body' },
+      { text: 'Ana pide Ferrocarril Reading y $0.', role: 'body' },
+      { text: 'Ya no es aceptable.', role: 'body' },
+    ])
+  })
+
+  it('truncates the table plate with an ellipsis past the line cap', () => {
+    const plate = plateOf(
+      matchWith('seat-0', {
+        bank: { houses: 4, hotels: 1 },
+        auction: { space: 3, high_bid: 120, high_bidder: 'seat-0', waiting_for: ['seat-1'] },
+      }),
+    )
+
+    expect(plate?.lines).toEqual([
+      { text: 'Mesa', role: 'title' },
+      { text: 'Ana (tú) · $1.500 · GO', role: 'body' },
+      { text: 'Beto · $1.500 · GO', role: 'body' },
+      { text: 'Casas: 4 · Hoteles: 1', role: 'body' },
+      { text: 'Subasta de Avenida Báltica', role: 'body' },
+      { text: 'Puja más alta: $120', role: 'body' },
+      { text: '…', role: 'body' },
+    ])
+  })
+})
