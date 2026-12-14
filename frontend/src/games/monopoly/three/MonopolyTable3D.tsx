@@ -39,7 +39,8 @@ import {
   turnToFace,
 } from './camera'
 import type { Point3 } from './camera'
-import { pressedAction, pressedPane, pressedTrade } from './consolePick'
+import { pressedAction, pressedCommand, pressedPane, pressedTrade } from './consolePick'
+import { AUCTION_SIZE, CARD_SIZE, buildAuction, buildCard } from '../elevated'
 import type { MonopolyPane } from '../panes'
 import {
   EMPTY_TRADE_DRAFT,
@@ -1031,6 +1032,9 @@ export function MonopolyTable3D({
   )
   // The elevated trade plate: its own model in its own texture size.
   const tradeModel = useMemo(() => buildTrade(match, trade, busy), [match, trade, busy])
+  // The auction and the drawn card: plates that exist only while the view says so.
+  const auctionModel = useMemo(() => buildAuction(match, busy), [match, busy])
+  const cardModel = useMemo(() => buildCard(match, busy), [match, busy])
 
   return (
     <div aria-hidden="true" className="monopoly-table3d" {...turning.handlers}>
@@ -1121,6 +1125,33 @@ export function MonopolyTable3D({
             width={CONSOLE_PLACE.width}
           />
         </TurningBoard>
+
+        {/* The open auction (T14): the server's bid ladder as rows over the table. */}
+        {auctionModel !== null && (
+          <Console3D
+            model={auctionModel}
+            onPress={(uv) => {
+              const command = pressedCommand(auctionModel, uv, AUCTION_SIZE)
+              if (command !== null) onAction?.(command.name, command.value)
+            }}
+            position={[BOARD_CENTER.x, BOARD_TOP + 3.4, BOARD_CENTER.z]}
+            size={AUCTION_SIZE}
+            width={6.5}
+          />
+        )}
+        {/* The drawn card dialog (T14): deck, title and the accept row. */}
+        {cardModel !== null && (
+          <Console3D
+            model={cardModel}
+            onPress={(uv) => {
+              const command = pressedCommand(cardModel, uv, CARD_SIZE)
+              if (command !== null) onAction?.(command.name, command.value)
+            }}
+            position={[BOARD_CENTER.x, BOARD_TOP + 4.6, BOARD_CENTER.z]}
+            size={CARD_SIZE}
+            width={6}
+          />
+        )}
 
         {/* The elevated trade plate (S3, T13): its own texture above the table,
             outside the turning board so the form does not spin with it. */}

@@ -264,7 +264,8 @@ function actions(
     if (
       PANEL_OWNED_ACTIONS.has(action.name) ||
       PROPERTY_ACTIONS.has(action.name) ||
-      action.freeform
+      action.freeform ||
+      (view.auction !== null && (action.name === 'bid' || action.name === 'pass'))
     ) {
       continue
     }

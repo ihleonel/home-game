@@ -717,3 +717,20 @@ describe('buildConsole, the open-trade row', () => {
     expect(noPropose.surfaces.some((surface) => surface.id === 'actions')).toBe(false)
   })
 })
+
+describe('buildConsole, the bid ladder leaves the actions plate during an auction', () => {
+  it('keeps bid and pass off the actions plate while an auction is open', () => {
+    const model = consoleOf(
+      matchWith('seat-0', {
+        auction: { space: 3, high_bid: 120, high_bidder: 'seat-0', waiting_for: ['seat-1'] },
+        actions: [
+          { name: 'bid', prompt: 'Pujá', options: ['121'], freeform: false },
+          { name: 'pass', prompt: 'Pasá la subasta.', options: [], freeform: false },
+        ],
+      }),
+    )
+    const plate = model.surfaces.find((surface) => surface.id === 'actions')
+
+    expect(plate?.actions ?? []).toEqual([])
+  })
+})

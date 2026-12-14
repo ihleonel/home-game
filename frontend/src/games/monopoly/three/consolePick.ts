@@ -113,3 +113,21 @@ export function pressedTrade(
   if (want !== null) return { kind: 'want', index: Number(want[1]) }
   return null
 }
+
+/**
+ * The server command a press on an elevated plate submits, or ``null`` (T14).
+ *
+ * Same id grammar as the actions plate -- ``name`` or ``name:value`` -- with
+ * the plate's own texture size, and a disabled row stays dead.
+ */
+export function pressedCommand(
+  model: ConsoleModel,
+  uv: UvPoint,
+  size: TextureSize = CONSOLE_SIZE,
+): { name: string; value: string | null } | null {
+  const hit = actionAtUv(model, uv, size)
+  if (hit === null || !hit.action.enabled) return null
+  const at = hit.action.id.indexOf(':')
+  if (at === -1) return { name: hit.action.id, value: null }
+  return { name: hit.action.id.slice(0, at), value: hit.action.id.slice(at + 1) }
+}
