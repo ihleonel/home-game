@@ -63,6 +63,17 @@ export const READOUT_RECT = { x: 0, y: 352, width: 720, height: 160 }
 export const TABS_RECT = { x: 0, y: 0, width: 1024, height: 64 }
 
 /**
+ * The two section plates of the console (S5, T11).
+ *
+ * The left half of the atlas, clear of the detail card on the right and of the
+ * readout band below, is ground for the table view and the wallet view, in
+ * ``PANES`` order. The rects live here already because the section camera
+ * frames them (T10) before T11 prints their content.
+ */
+export const MESA_RECT = { x: 0, y: 64, width: 320, height: 288 }
+export const CARTERA_RECT = { x: 320, y: 64, width: 320, height: 288 }
+
+/**
  * The tapped space's card, on the right side of the console and above the
  * readout band.
  *

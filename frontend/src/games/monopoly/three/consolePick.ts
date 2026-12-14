@@ -14,8 +14,10 @@
  */
 
 import { CONSOLE_SIZE } from '../console'
-import { surfaceAt } from '../surface'
-import type { ConsoleModel, Surface, SurfacePoint } from '../surface'
+import { PANES } from '../panes'
+import type { MonopolyPane } from '../panes'
+import { actionAt, surfaceAt } from '../surface'
+import type { ConsoleModel, Surface, SurfaceAction, SurfacePoint } from '../surface'
 
 /** A point on the plate in ``uv``, as three reports it: 0..1, ``v`` from the bottom. */
 export type UvPoint = { x: number; y: number }
@@ -41,4 +43,27 @@ export function surfaceAtUv(
   size: TextureSize = CONSOLE_SIZE,
 ): Surface | null {
   return surfaceAt(model, texturePoint(uv, size))
+}
+
+/**
+ * The view a press on the printed tabs opens, or ``null`` when it opens none.
+ *
+ * The tabs plate carries the pane keys as action ids and the open view is
+ * disabled, so the press resolves to no change on the active tab, on a button
+ * that is not a view and over bare table. One rule for the scene and the DOM
+ * strip to share (S5).
+ */
+export function pressedPane(model: ConsoleModel, uv: UvPoint): MonopolyPane | null {
+  const hit = actionAtUv(model, uv)
+  if (hit === null || !hit.action.enabled) return null
+  return PANES.find((pane) => pane.key === hit.action.id)?.key ?? null
+}
+
+/** The action a press lands on, with its plate, or ``null`` over bare table. */
+export function actionAtUv(
+  model: ConsoleModel,
+  uv: UvPoint,
+  size: TextureSize = CONSOLE_SIZE,
+): { surface: Surface; action: SurfaceAction } | null {
+  return actionAt(model, texturePoint(uv, size))
 }

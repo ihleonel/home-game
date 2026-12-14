@@ -1113,6 +1113,8 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
           onSelect={setSelected}
           seat={match.seatIndex ?? 0}
           selected={selected}
+          pane={pane}
+          onViewChange={setPane}
           angle={angle}
           onTurnBy={(radians) => setAngle((current) => current + radians)}
         />

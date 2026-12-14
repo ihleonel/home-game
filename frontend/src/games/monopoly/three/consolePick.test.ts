@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ConsoleModel } from '../surface'
 import { CONSOLE_SIZE } from '../console'
-import { surfaceAtUv, texturePoint } from './consolePick'
+import { pressedPane, surfaceAtUv, texturePoint } from './consolePick'
 
 /**
  * Two plates that overlap on purpose, so the rule "the last one wins" is decided
@@ -62,5 +62,52 @@ describe('surfaceAtUv, which plate a press lands on', () => {
 
   it('answers no plate over bare table', () => {
     expect(surfaceAtUv(MODEL, uvOf(900, 450))).toBeNull()
+  })
+})
+
+/**
+ * The console with its tabs band open on ``cartera``, plus one action that is
+ * not a view, so the resolver is decided here and not by a layout that happens
+ * not to collide.
+ */
+const TABS_MODEL: ConsoleModel = {
+  surfaces: [
+    {
+      id: 'tabs',
+      rect: { x: 0, y: 0, width: 1024, height: 64 },
+      lines: [],
+      actions: [
+        { id: 'tablero', label: 'Tablero', enabled: true, rect: { x: 0, y: 0, width: 1024 / 3, height: 64 } },
+        { id: 'cartera', label: 'Cartera', enabled: false, rect: { x: 1024 / 3, y: 0, width: 1024 / 3, height: 64 } },
+        { id: 'mesa', label: 'Mesa', enabled: true, rect: { x: 2048 / 3, y: 0, width: 1024 / 3, height: 64 } },
+      ],
+    },
+    {
+      id: 'actions',
+      rect: { x: 720, y: 352, width: 304, height: 160 },
+      lines: [],
+      actions: [
+        { id: 'buy', label: 'Comprar', enabled: true, rect: { x: 730, y: 360, width: 100, height: 40 } },
+      ],
+    },
+  ],
+}
+
+describe('pressedPane, which view a press on the printed tabs opens', () => {
+  it('opens the view whose tab was pressed', () => {
+    expect(pressedPane(TABS_MODEL, uvOf(800, 32))).toBe('mesa')
+    expect(pressedPane(TABS_MODEL, uvOf(10, 32))).toBe('tablero')
+  })
+
+  it('changes nothing when the press lands on the view already open', () => {
+    expect(pressedPane(TABS_MODEL, uvOf(400, 32))).toBeNull()
+  })
+
+  it('changes nothing for an action that is not a view', () => {
+    expect(pressedPane(TABS_MODEL, uvOf(760, 380))).toBeNull()
+  })
+
+  it('changes nothing over bare table', () => {
+    expect(pressedPane(TABS_MODEL, uvOf(700, 100))).toBeNull()
   })
 })

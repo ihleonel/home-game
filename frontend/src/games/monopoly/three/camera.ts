@@ -16,7 +16,11 @@
  */
 
 import { BOARD_SIZE } from '../board'
+import { CARTERA_RECT, CONSOLE_SIZE, MESA_RECT } from '../console'
 import { GRID_SIZE, spaceArea } from '../grid'
+import type { MonopolyPane } from '../panes'
+import type { SurfaceRect } from '../surface'
+import { CONSOLE_PLACE } from './consolePlace'
 
 /** One cell is one unit, which is what makes the numbers below readable. */
 export const CELL_SIZE = 1
@@ -328,4 +332,111 @@ export function rotationLookingAt(position: Point3, target: Point3): CameraRotat
   const pitch = Math.asin(dy / length)
   const yaw = Math.atan2(-dx, -dz)
   return { x: pitch, y: yaw, order: 'YXZ' }
+}
+
+/** The console plate's height in board units, from the atlas' own aspect. */
+const CONSOLE_HEIGHT = (CONSOLE_PLACE.width * CONSOLE_SIZE.height) / CONSOLE_SIZE.width
+
+/**
+ * How far outside a section's centre its camera stands, in board units.
+ *
+ * Far enough that a 320x288 plate still fits a phone's portrait frame once the
+ * field of view hits its clamp, and close enough that the section fills the
+ * frame instead of being a detail of the table (S5).
+ */
+export const SECTION_DISTANCE = 5
+
+/**
+ * A texture point of the console, in board coordinates on the plate's surface.
+ *
+ * The plate lies flat facing up: its texture's top row is the edge nearest the
+ * viewer (world +z) and its left column is world -x, which is what the plane's
+ * own default rotation gives. The flip lives here once so the camera and the
+ * hit test cannot read the atlas two ways.
+ */
+export function consoleBoardPoint(texture: { x: number; y: number }): Point3 {
+  const [placeX, placeY, placeZ] = CONSOLE_PLACE.position
+  return {
+    x: placeX + (texture.x / CONSOLE_SIZE.width - 0.5) * CONSOLE_PLACE.width,
+    y: placeY,
+    z: placeZ + (0.5 - texture.y / CONSOLE_SIZE.height) * CONSOLE_HEIGHT,
+  }
+}
+
+/** A board point after the table's turn: rotated around the board's centre. */
+export function turnedPoint(point: Point3, angle: number): Point3 {
+  const dx = point.x - BOARD_CENTER.x
+  const dz = point.z - BOARD_CENTER.z
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  return {
+    x: BOARD_CENTER.x + dx * cos + dz * sin,
+    y: point.y,
+    z: BOARD_CENTER.z - dx * sin + dz * cos,
+  }
+}
+
+/** The four world corners of a console rect at the table's current turn. */
+export function sectionCorners(rect: SurfaceRect, angle: number): Point3[] {
+  const right = rect.x + rect.width
+  const bottom = rect.y + rect.height
+  return [
+    { x: rect.x, y: rect.y },
+    { x: right, y: rect.y },
+    { x: right, y: bottom },
+    { x: rect.x, y: bottom },
+  ].map((corner) => turnedPoint(consoleBoardPoint(corner), angle))
+}
+
+/** The field of view that keeps every listed point inside a frame of ``aspect``. */
+export function fovForPoints(
+  position: Point3,
+  target: Point3,
+  points: readonly Point3[],
+  aspect: number,
+): number {
+  return points.reduce(
+    (widest, point) => Math.max(widest, fovForAspect(position, target, point, aspect)),
+    0,
+  )
+}
+
+/**
+ * The camera of a printed section (S5).
+ *
+ * The board tab keeps the seat's own camera untouched: coming back to the board
+ * is coming back to the view the seat always had. The other two views are
+ * plates of the console, so their camera stands just outside the section -- on
+ * the ray from the board's centre through the plate, which carries the frame
+ * with the table's turn -- looks at the plate's centre and opens just wide
+ * enough to hold all four corners at the frame's aspect.
+ */
+export function sectionCamera(
+  seat: number,
+  pane: MonopolyPane,
+  aspect: number,
+  angle: number,
+): SeatCamera {
+  if (pane === 'tablero') return cameraFor(seat, aspect)
+  const rect = pane === 'mesa' ? MESA_RECT : CARTERA_RECT
+  const corners = sectionCorners(rect, angle)
+  const target = {
+    x: corners.reduce((sum, corner) => sum + corner.x, 0) / corners.length,
+    y: corners[0].y,
+    z: corners.reduce((sum, corner) => sum + corner.z, 0) / corners.length,
+  }
+  const awayX = target.x - BOARD_CENTER.x
+  const awayZ = target.z - BOARD_CENTER.z
+  const awayLength = Math.hypot(awayX, awayZ) || 1
+  const position = {
+    x: target.x + (awayX / awayLength) * SECTION_DISTANCE,
+    y: target.y + SECTION_DISTANCE * Math.tan((ELEVATION_DEGREES * Math.PI) / 180),
+    z: target.z + (awayZ / awayLength) * SECTION_DISTANCE,
+  }
+  return {
+    position,
+    target,
+    rotation: rotationLookingAt(position, target),
+    fov: fovForPoints(position, target, corners, aspect),
+  }
 }

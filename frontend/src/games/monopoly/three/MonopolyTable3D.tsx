@@ -25,12 +25,13 @@ import type { Group } from 'three'
 import { BOARD } from '../board'
 import { buildConsole } from '../console'
 import { Console3D } from './Console3D'
+import { BOARD_TOP, CONSOLE_PLACE, SLAB_THICKNESS } from './consolePlace'
 import { GRID_SIZE, spaceSide } from '../grid'
 import type { MatchState } from '../../registry'
 import type { MonopolyDecks, MonopolyPlayer, MonopolyView } from '../view'
 import {
   BOARD_CENTER,
-  cameraFor,
+  sectionCamera,
   cellCenter,
   centrePrintRotation,
   dragTurnRadians,
@@ -38,6 +39,8 @@ import {
   turnToFace,
 } from './camera'
 import type { Point3 } from './camera'
+import { pressedPane } from './consolePick'
+import type { MonopolyPane } from '../panes'
 import { toTexture } from './canvasTexture'
 import { DICE_TOTAL_MS } from './dice'
 import { Dice3D } from './Dice3D'
@@ -56,23 +59,6 @@ import {
   deckPileTexture,
   spaceTexture,
 } from './textures'
-
-/** How thick the board is, which is what makes it read as an object. */
-const SLAB_THICKNESS = 0.12
-
-/**
- * How far the cells float above the slab's top face.
- *
- * They used to sit exactly on it (``SLAB_THICKNESS / 2``), which made the cell
- * planes and the slab's top two coplanar surfaces: the depth test could not
- * decide between them, and the printed surface came out striped and shimmering
- * while the table turned. Two millimetres -- in a board where a cell is one
- * unit -- is invisible and far more than the depth buffer needs.
- */
-const BOARD_LIFT = 0.002
-
-/** The face the printed board is glued to: the slab's top, plus that gap. */
-const BOARD_TOP = SLAB_THICKNESS / 2 + BOARD_LIFT
 
 /** Side of one cell's plane: the gap shows the slab's ink, as in the 2D board. */
 const CELL_PLANE = 0.97
@@ -413,17 +399,27 @@ function useDragToTurn({
  * and its projection matrix is right by construction instead of by remembering
  * to update it.
  */
-function SeatCamera({ seat }: { seat: number }) {
+function SeatCamera({
+  seat,
+  pane,
+  angle,
+}: {
+  seat: number
+  pane: MonopolyPane
+  angle: number
+}) {
   // The frame's own shape decides the field of view (W6): a square phone frame
-  // needs a wider one or the seat's corner falls off the bottom.
+  // needs a wider one or the seat's corner falls off the bottom. The section
+  // decides what is framed: the board for its own tab, the console plate for
+  // the other two (S5), carried with the table's turn.
   const size = useThree((state) => state.size)
   const aspect = size.height === 0 ? 4 / 3 : size.width / size.height
-  const placed = cameraFor(seat, aspect)
+  const placed = sectionCamera(seat, pane, aspect, angle)
   return (
     <PerspectiveCamera
       far={200}
       fov={placed.fov}
-      key={`seat:${seat}:${Math.round(aspect * 100)}`}
+      key={`section:${pane}:${seat}:${Math.round(aspect * 100)}`}
       makeDefault
       near={0.1}
       position={[placed.position.x, placed.position.y, placed.position.z]}
@@ -938,11 +934,17 @@ export function MonopolyTable3D({
   angle = 0,
   onTurnBy,
   active = true,
+  pane = 'tablero',
+  onViewChange,
 }: {
   match: MatchState<MonopolyView>
   seat: number
   selected: number | null
   onSelect: (index: number) => void
+  /** The section on screen: the camera frames it and the tabs print it (S5). */
+  pane?: MonopolyPane
+  /** Opens another section when its printed tab is pressed. */
+  onViewChange?: (next: MonopolyPane) => void
   /**
    * How far the table has been turned, in radians, clockwise (V3, X7).
    *
@@ -997,8 +999,11 @@ export function MonopolyTable3D({
   }
 
   // The console's content, read from the same view the board draws. Rebuilt when
-  // the match or the open space changes, and nowhere else.
-  const consoleModel = useMemo(() => buildConsole(match, selected), [match, selected])
+  // the match, the open space or the section changes, and nowhere else.
+  const consoleModel = useMemo(
+    () => buildConsole(match, selected, pane),
+    [match, selected, pane],
+  )
 
   return (
     <div className="monopoly-table3d" {...turning.handlers}>
@@ -1020,7 +1025,7 @@ export function MonopolyTable3D({
         {/* The reference photograph is a board on a pale surface: the wood is
             gone, and the background is white so the board is the object. */}
         <color args={['#ffffff']} attach="background" />
-        <SeatCamera seat={seat} />
+        <SeatCamera angle={angle} pane={pane} seat={seat} />
         <FollowTurn
           angle={angle}
           autoRef={autoRef}
@@ -1066,11 +1071,18 @@ export function MonopolyTable3D({
             seat={seat}
             turn={match.view.turn}
           />
-          {/* The console, in front of the board's near edge. Its place is
-              provisional until the printed tabs and the per-section camera land
-              (T10); the offset keeps it clear of the ring either way. It carries
-              no handler yet, so it is read-only until the strip retires. */}
-          <Console3D model={consoleModel} position={[0, BOARD_TOP, 7.4]} width={8} />
+          {/* The console, in front of the board's near edge. A press lands on
+              the plane's uv and the pure pick rule decides whether it was a
+              printed tab, so the scene and the DOM strip share one source. */}
+          <Console3D
+            model={consoleModel}
+            onPress={(uv) => {
+              const next = pressedPane(consoleModel, uv)
+              if (next !== null) onViewChange?.(next)
+            }}
+            position={CONSOLE_PLACE.position}
+            width={CONSOLE_PLACE.width}
+          />
         </TurningBoard>
 
       </Canvas>

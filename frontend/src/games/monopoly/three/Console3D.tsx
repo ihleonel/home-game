@@ -7,9 +7,9 @@
  * the press resolves against the very rects the painter drew (S7).
  *
  * The bridge in both directions lives elsewhere and is already pinned: the atlas
- * paints the plates in the model's order (``consoleTexture``), and
- * ``surfaceAtUv`` turns the plane's ``uv`` into the model's point. This file only
- * places the plane and keeps its texture alive.
+ * paints the plates in the model's order (``consoleTexture``), and the pick
+ * modules turn the plane's ``uv`` into the model's point (``consolePick``). This
+ * file only places the plane, keeps its texture alive and reports the press.
  *
  * Not covered by the suite on purpose: it mounts a WebGL canvas, which the
  * DOM-less harness cannot do. ``tsc`` and the visual review stand in for it.
@@ -18,9 +18,9 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { CONSOLE_SIZE } from '../console'
-import type { ConsoleModel, Surface } from '../surface'
-import { surfaceAtUv } from './consolePick'
+import type { ConsoleModel } from '../surface'
 import { consoleTexture } from './consoleTexture'
+import type { UvPoint } from './consolePick'
 
 type Console3DProps = {
   model: ConsoleModel
@@ -29,8 +29,12 @@ type Console3DProps = {
   /** Width of the plate in board units; its height follows the texture's aspect. */
   width: number
   rotation?: [number, number, number]
-  /** When absent the plate is read-only, which is how it lands before wiring. */
-  onPress?: (surface: Surface) => void
+  /**
+   * Where a press landed on the plate, in the plane's ``uv``. When absent the
+   * plate is read-only; what the point means is resolved by the caller through
+   * the pure pick rules.
+   */
+  onPress?: (uv: UvPoint) => void
 }
 
 /** The plate's height for a given width, so the atlas is never stretched. */
@@ -66,8 +70,7 @@ export function Console3D({
           : (event: ThreeEvent<MouseEvent>) => {
               event.stopPropagation()
               if (event.uv === undefined) return
-              const surface = surfaceAtUv(model, event.uv)
-              if (surface !== null) onPress(surface)
+              onPress(event.uv)
             }
       }
       position={position}
