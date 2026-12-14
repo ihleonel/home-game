@@ -37,11 +37,18 @@ export type SurfaceText = {
   role: 'title' | 'label' | 'value' | 'body'
 }
 
-/** One pressable zone inside a plate. ``enabled`` is the view's decision. */
+/**
+ * One pressable zone inside a plate. ``enabled`` is the view's decision.
+ *
+ * ``rect`` is in the console's own texture pixels, the same space as the plate's
+ * box, so the painter and the hit test read one coordinate system and a zone
+ * never has to add its plate's origin.
+ */
 export type SurfaceAction = {
   id: string
   label: string
   enabled: boolean
+  rect: SurfaceRect
 }
 
 /** One plate: where it sits, what it says and what can be pressed in it. */
@@ -85,6 +92,30 @@ export function surfaceAt(model: ConsoleModel, point: SurfacePoint): Surface | n
     const surface = model.surfaces[index]
     if (holds(surface.rect, point)) {
       return surface
+    }
+  }
+  return null
+}
+
+/**
+ * The action under a point, with the plate that holds it, or ``null``.
+ *
+ * Same walk as ``surfaceAt``, one level deeper and for the same reason: a
+ * plate's actions are in paint order too, so the press belongs to the last one
+ * written. The plate is returned beside the action because the press has to
+ * know which section it came from before it knows what the action means.
+ */
+export function actionAt(
+  model: ConsoleModel,
+  point: SurfacePoint,
+): { surface: Surface; action: SurfaceAction } | null {
+  for (let s = model.surfaces.length - 1; s >= 0; s -= 1) {
+    const surface = model.surfaces[s]
+    for (let a = surface.actions.length - 1; a >= 0; a -= 1) {
+      const action = surface.actions[a]
+      if (holds(action.rect, point)) {
+        return { surface, action }
+      }
     }
   }
   return null

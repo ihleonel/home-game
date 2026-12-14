@@ -30,6 +30,8 @@ import {
   purchasePrice,
   rentForLevel,
 } from './deeds'
+import { OPENING_PANE, PANES } from './panes'
+import type { MonopolyPane } from './panes'
 import type { ConsoleModel, Surface, SurfaceText } from './surface'
 import type { MonopolyView } from './view'
 
@@ -49,6 +51,16 @@ export const CONSOLE_SIZE = { width: 1024, height: 512 }
  * one plate having to know the other's content.
  */
 export const READOUT_RECT = { x: 0, y: 352, width: 720, height: 160 }
+
+/**
+ * The printed tabs, along the top band of the console (S5).
+ *
+ * One band and one third per view, in ``PANES`` order, so the strip the table
+ * shows and the strip the mirror announces are the same list read twice. The
+ * band sits clear of the detail card and the readout, the way a printed board
+ * keeps its list of sections on the border and not over the play area.
+ */
+export const TABS_RECT = { x: 0, y: 0, width: 1024, height: 64 }
 
 /**
  * The tapped space's card, on the right side of the console and above the
@@ -174,14 +186,38 @@ function detail(match: MatchState<MonopolyView>, selected: number): Surface {
   return { id: 'detail', rect: DETAIL_RECT, lines, actions: [] }
 }
 
+/**
+ * The three views as pressable tabs, one third of the top band each.
+ *
+ * The open view is ``enabled: false``: its tab is printed as the one the table
+ * already shows, so pressing it again is not an action (S5). The others carry
+ * the view they switch to as their id, which is what the press handler reads.
+ */
+function tabs(pane: MonopolyPane): Surface {
+  const width = TABS_RECT.width / PANES.length
+  return {
+    id: 'tabs',
+    rect: TABS_RECT,
+    lines: [],
+    actions: PANES.map(({ key, label }, index) => ({
+      id: key,
+      label,
+      enabled: key !== pane,
+      rect: { x: TABS_RECT.x + index * width, y: TABS_RECT.y, width, height: TABS_RECT.height },
+    })),
+  }
+}
+
 /** Everything the console shows for this state of the match. */
 export function buildConsole(
   match: MatchState<MonopolyView>,
   selected: number | null,
+  pane: MonopolyPane = OPENING_PANE,
 ): ConsoleModel {
   const surfaces: Surface[] = [readout(match)]
   if (selected !== null) {
     surfaces.push(detail(match, selected))
   }
+  surfaces.push(tabs(pane))
   return { surfaces }
 }

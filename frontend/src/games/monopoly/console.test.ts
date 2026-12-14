@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 import type { MatchSeatRosterEntry } from '../matchRoster'
 import type { MatchState } from '../registry'
 import { buildConsole } from './console'
-import { surfaceAt } from './surface'
+import type { MonopolyPane } from './panes'
+import { actionAt, surfaceAt } from './surface'
 import type { MonopolyPlayer, MonopolyView } from './view'
 
 const roster: MatchSeatRosterEntry[] = [
@@ -68,12 +69,13 @@ function matchWith(
   return { matchRef: 'match-1', seatIndex: 0, version: 3, roster, view }
 }
 
-/** The console for a match, with the tap the plate tests vary. */
+/** The console for a match, with the tap and the open view the plate tests vary. */
 function consoleOf(
   match: MatchState<MonopolyView>,
   selected: number | null = null,
+  pane: MonopolyPane = 'tablero',
 ): ReturnType<typeof buildConsole> {
-  return buildConsole(match, selected)
+  return buildConsole(match, selected, pane)
 }
 
 /** The printed rent schedule of Avenida Mediterráneo, in the deed's order. */
@@ -91,13 +93,13 @@ describe('buildConsole, the tapped space', () => {
   it('draws no detail plate while nothing is tapped', () => {
     const model = consoleOf(matchWith('seat-0'), null)
 
-    expect(model.surfaces.map((surface) => surface.id)).toEqual(['readout'])
+    expect(model.surfaces.map((surface) => surface.id)).toEqual(['readout', 'tabs'])
   })
 
   it('draws the tapped street with its printed deed and its owner', () => {
     const model = consoleOf(matchWith('seat-0'), 1)
 
-    expect(model.surfaces.map((surface) => surface.id)).toEqual(['readout', 'detail'])
+    expect(model.surfaces.map((surface) => surface.id)).toEqual(['readout', 'detail', 'tabs'])
     expect(model.surfaces[1].lines).toEqual([
       { text: 'Avenida Mediterráneo', role: 'title' },
       { text: 'Calle', role: 'label' },
@@ -153,7 +155,7 @@ describe('buildConsole, the turn readout', () => {
   it('prints the name of the seat that has the turn', () => {
     const model = consoleOf(matchWith('seat-1'))
 
-    expect(model.surfaces).toHaveLength(1)
+    expect(model.surfaces).toHaveLength(2)
     expect(model.surfaces[0].id).toBe('readout')
     expect(model.surfaces[0].lines).toEqual([{ text: 'Turno de Beto', role: 'title' }])
     expect(model.surfaces[0].actions).toEqual([])
@@ -237,5 +239,61 @@ describe('buildConsole, the turn readout', () => {
     }
 
     expect(surfaceAt(model, centre)).toBe(readout)
+  })
+})
+
+describe('buildConsole, the printed tabs', () => {
+  it('prints the three views in strip order on the top band', () => {
+    const model = consoleOf(matchWith('seat-0'))
+    const tabs = model.surfaces.find((surface) => surface.id === 'tabs')
+
+    expect(tabs).toEqual({
+      id: 'tabs',
+      rect: { x: 0, y: 0, width: 1024, height: 64 },
+      lines: [],
+      actions: [
+        {
+          id: 'tablero',
+          label: 'Tablero',
+          enabled: false,
+          rect: { x: 0, y: 0, width: 1024 / 3, height: 64 },
+        },
+        {
+          id: 'cartera',
+          label: 'Cartera',
+          enabled: true,
+          rect: { x: 1024 / 3, y: 0, width: 1024 / 3, height: 64 },
+        },
+        {
+          id: 'mesa',
+          label: 'Mesa',
+          enabled: true,
+          rect: { x: 2048 / 3, y: 0, width: 1024 / 3, height: 64 },
+        },
+      ],
+    })
+  })
+
+  it('marks the open view as not pressable and the other two as pressable', () => {
+    const model = consoleOf(matchWith('seat-0'), null, 'cartera')
+    const tabs = model.surfaces.find((surface) => surface.id === 'tabs')
+
+    expect(tabs?.actions.map((action) => [action.id, action.enabled])).toEqual([
+      ['tablero', true],
+      ['cartera', false],
+      ['mesa', true],
+    ])
+  })
+
+  it('lets the hit test reach every tab inside its own third of the band', () => {
+    const model = consoleOf(matchWith('seat-0'), null, 'mesa')
+    const third = 1024 / 3
+
+    for (const [index, id] of ['tablero', 'cartera', 'mesa'].entries()) {
+      const hit = actionAt(model, { x: index * third + third / 2, y: 32 })
+      expect(hit?.surface.id).toBe('tabs')
+      expect(hit?.action.id).toBe(id)
+    }
+    expect(actionAt(model, { x: 512, y: 400 })).toBeNull()
   })
 })
