@@ -75,6 +75,25 @@ const element = (screen: HudScreen, id: string): HudElement | undefined =>
   screen.elements.find((entry) => entry.id === id)
 
 describe('buildHud, the game screen', () => {
+  it('shrinks the controls on a short frame so the board stays in sight', () => {
+    const full = buildHud({ match: matchWith(), pane: 'tablero', busy: false })
+    const compact = buildHud({
+      match: matchWith(),
+      pane: 'tablero',
+      busy: false,
+      frame: { width: 1080, height: 900 },
+    })
+    const fullRoll = element(full, 'noop')?.rect ?? { height: 0, y: 0 }
+    const compactRoll = element(compact, 'noop')?.rect ?? { height: 0, y: 0 }
+    const compactTabs = element(compact, 'hud:tabs')?.rect ?? { height: 0, y: 0 }
+
+    expect(compactRoll.height).toBeLessThan(fullRoll.height)
+    expect(compactTabs.y + compactTabs.height).toBeLessThanOrEqual(900)
+    // The free band the board shows through is at least half the frame.
+    const compactBubble = element(compact, 'hud:turn')?.rect ?? { height: 0, y: 0 }
+    expect(compactRoll.y - (compactBubble.y + compactBubble.height)).toBeGreaterThan(300)
+  })
+
   it('hangs the seat chip, the cash bar and the turn bubble on the screen', () => {
     const screen = screenOf(matchWith())
 

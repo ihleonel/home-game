@@ -460,6 +460,19 @@ describe('the fixed isometric camera', () => {
     expect(placed.target).toEqual({ x: BOARD_CENTER.x, y: 0, z: BOARD_CENTER.z })
   })
 
+  it('follows a piece by translating only: same offset, angle and zoom', () => {
+    const home = isoCamera(4 / 3)
+    const focus = { x: 9, y: 0, z: 2 }
+    const moved = isoCamera(4 / 3, focus)
+
+    expect(moved.target).toEqual(focus)
+    expect(moved.position.x - moved.target.x).toBeCloseTo(home.position.x - BOARD_CENTER.x, 6)
+    expect(moved.position.y).toBeCloseTo(home.position.y, 6)
+    expect(moved.position.z - moved.target.z).toBeCloseTo(home.position.z - BOARD_CENTER.z, 6)
+    expect(moved.rotation).toEqual(home.rotation)
+    expect(moved.fov).toBe(home.fov)
+  })
+
   it('frames the whole board at every aspect', () => {
     for (const aspect of [0.45, 0.62, 1, 1.33, 1.78, 2.4]) {
       for (const corner of corners) {

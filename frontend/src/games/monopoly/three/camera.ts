@@ -355,21 +355,25 @@ export const ISO_DISTANCE = 26
 /**
  * The fixed isometric camera of the match view (S1 of ``monopoly-go-look.md``).
  *
- * It looks at the middle of the board from its +x/+z corner, 38 degrees above
- * the table, and its field of view is solved so the four corners of the board
- * fit the frame at any aspect. Unlike ``cameraFor`` it does not depend on the
- * seat: every player and the spectator read the same frame, and turning the
- * table rotates it under a stationary camera.
+ * It looks at ``focus`` (the board's middle by default) from its +x/+z corner,
+ * 38 degrees above the table. The field of view is solved once about the board
+ * itself, not about the focus: following a piece translates the camera without
+ * changing its angle or its zoom, so the board keeps the same scale while the
+ * player's own piece stays under the eye.
  */
-export function isoCamera(aspect: number = 4 / 3): SeatCamera {
+export function isoCamera(aspect: number = 4 / 3, focus: Point3 = BOARD_CENTER): SeatCamera {
   const azimuth = (ISO_AZIMUTH_DEGREES * Math.PI) / 180
   const elevation = (ISO_ELEVATION_DEGREES * Math.PI) / 180
-  const target: Point3 = { x: BOARD_CENTER.x, y: 0, z: BOARD_CENTER.z }
   const horizontal = Math.cos(elevation) * ISO_DISTANCE
-  const position: Point3 = {
-    x: target.x + Math.sin(azimuth) * horizontal,
+  const offset: Point3 = {
+    x: Math.sin(azimuth) * horizontal,
     y: Math.sin(elevation) * ISO_DISTANCE,
-    z: target.z + Math.cos(azimuth) * horizontal,
+    z: Math.cos(azimuth) * horizontal,
+  }
+  const centred: Point3 = {
+    x: BOARD_CENTER.x + offset.x,
+    y: BOARD_CENTER.y + offset.y,
+    z: BOARD_CENTER.z + offset.z,
   }
   const corners: Point3[] = [
     { x: 0, y: 0, z: 0 },
@@ -377,10 +381,16 @@ export function isoCamera(aspect: number = 4 / 3): SeatCamera {
     { x: GRID_SIZE, y: 0, z: GRID_SIZE },
     { x: 0, y: 0, z: GRID_SIZE },
   ]
+  const target: Point3 = { x: focus.x, y: 0, z: focus.z }
+  const position: Point3 = {
+    x: target.x + offset.x,
+    y: offset.y,
+    z: target.z + offset.z,
+  }
   return {
     position,
     target,
     rotation: rotationLookingAt(position, target),
-    fov: fovForPoints(position, target, corners, aspect),
+    fov: fovForPoints(centred, BOARD_CENTER, corners, aspect),
   }
 }

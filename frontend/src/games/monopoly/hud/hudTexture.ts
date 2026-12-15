@@ -10,7 +10,7 @@
 import { CanvasTexture } from 'three'
 import { toTexture } from '../three/canvasTexture'
 import { paintHudScreen } from './hudInk'
-import { HUD_SCREEN } from './hudSurface'
+import { HUD_SCREEN, hudScale } from './hudSurface'
 import type { HudScreen } from './hudSurface'
 
 /** Anisotropy the HUD sheet shares with the console and the board. */
@@ -26,6 +26,6 @@ export function hudTexture(
   canvas.height = frame.height
   const ctx = canvas.getContext('2d')
   if (ctx === null) throw new Error('no 2d context for the HUD sheet')
-  paintHudScreen(ctx, screen)
+  paintHudScreen(ctx, screen, hudScale(frame))
   return toTexture(canvas, ANISOTROPY)
 }

@@ -17,7 +17,7 @@ import { PANES } from '../panes'
 import type { MonopolyPane } from '../panes'
 import type { MonopolyView } from '../view'
 import { HUD_PALETTE } from './hudTokens'
-import { HUD_SCREEN, hudAt } from './hudSurface'
+import { HUD_SCREEN, hudAt, hudScale } from './hudSurface'
 import type { HudElement, HudIcon, HudScreen } from './hudSurface'
 
 export type HudGameInput = {
@@ -71,13 +71,16 @@ export function buildHud(input: HudGameInput): HudScreen {
   const { match, pane, busy } = input
   const { view } = match
   const frame = input.frame ?? HUD_SCREEN
+  // Controls shrink with a short frame (mobile), so the board stays in sight.
+  const s = hudScale(frame)
+  const pad = 24 * s
   const elements: HudElement[] = []
   const own = view.players.find((player) => player.seat === view.you) ?? null
 
   elements.push({
     id: 'hud:top',
     kind: 'panel',
-    rect: { x: 24, y: 24, width: frame.width - 48, height: 140 },
+    rect: { x: pad, y: pad, width: frame.width - 2 * pad, height: 140 * s },
     fill: HUD_PALETTE.panel,
   })
   const ownerName = own === null ? null : seatName(match, own.seat)
@@ -88,7 +91,7 @@ export function buildHud(input: HudGameInput): HudScreen {
   elements.push({
     id: 'hud:seat',
     kind: 'badge',
-    rect: { x: 44, y: 44, width: 120, height: 100 },
+    rect: { x: pad + 20 * s, y: pad + 20 * s, width: 120 * s, height: 100 * s },
     text: ownerName === null ? 'ESP' : initialOf(ownerName),
     label: ownerName ?? 'Espectador',
     fill: tone,
@@ -98,7 +101,7 @@ export function buildHud(input: HudGameInput): HudScreen {
     elements.push({
       id: 'hud:cash',
       kind: 'bar',
-      rect: { x: 184, y: 52, width: 560, height: 84 },
+      rect: { x: pad + 160 * s, y: pad + 28 * s, width: 560 * s, height: 84 * s },
       text: formatMoney(input.cash ?? own.cash),
       role: 'value',
       fill: HUD_PALETTE.red,
@@ -109,7 +112,7 @@ export function buildHud(input: HudGameInput): HudScreen {
     elements.push({
       id: 'hud:popup',
       kind: 'badge',
-      rect: { x: 184, y: 150 - input.popup.rise * 70, width: 320, height: 64 },
+      rect: { x: pad + 160 * s, y: (150 - input.popup.rise * 70) * s, width: 320 * s, height: 64 * s },
       text: input.popup.text,
       role: 'body',
       fill: HUD_PALETTE.gold,
@@ -126,7 +129,7 @@ export function buildHud(input: HudGameInput): HudScreen {
     elements.push({
       id: 'hud:turn',
       kind: 'bubble',
-      rect: { x: 120, y: 188, width: frame.width - 240, height: 150 },
+      rect: { x: 120 * s, y: pad + 164 * s, width: frame.width - 240 * s, height: 150 * s },
       text: turnText,
       role: 'body',
       fill: HUD_PALETTE.panel,
@@ -141,7 +144,12 @@ export function buildHud(input: HudGameInput): HudScreen {
     elements.push({
       id: 'hud:pane',
       kind: 'panel',
-      rect: { x: 60, y: 180, width: frame.width - 120, height: 96 + lines.length * 48 + 12 },
+      rect: {
+        x: 60 * s,
+        y: 180 * s,
+        width: frame.width - 120 * s,
+        height: (96 + lines.length * 48 + 12) * s,
+      },
       lines,
       fill: HUD_PALETTE.panel,
     })
@@ -153,9 +161,11 @@ export function buildHud(input: HudGameInput): HudScreen {
     commands.find((command) => !command.id.includes(':'))
   const rest = commands.filter((command) => command !== primary)
 
-  const tabsY = frame.height - 24 - 150
-  const rollY = tabsY - 16 - 200
-  const primaryRect = { x: (frame.width - 360) / 2, y: rollY, width: 360, height: 200 }
+  const tabsY = frame.height - pad - 150 * s
+  const rollWidth = 360 * s
+  const rollHeight = 200 * s
+  const rollY = tabsY - 16 * s - rollHeight
+  const primaryRect = { x: (frame.width - rollWidth) / 2, y: rollY, width: rollWidth, height: rollHeight }
   if (pane === 'tablero') {
     elements.push(
       primary === undefined
@@ -185,15 +195,20 @@ export function buildHud(input: HudGameInput): HudScreen {
   const slots: (Command | { id: string; label: string; enabled: boolean })[] =
     rest.length > 3 ? [...rest.slice(0, 3), { id: 'hud:more', label: '…', enabled: false }] : rest
   if (pane === 'tablero' && slots.length > 0) {
-    const slotWidth = 240
-    const gap = 16
+    const slotWidth = 240 * s
+    const gap = 16 * s
     const total = slots.length * slotWidth + (slots.length - 1) * gap
     const startX = (frame.width - total) / 2
     slots.forEach((slot, index) => {
       elements.push({
         id: slot.id,
         kind: 'button',
-        rect: { x: startX + index * (slotWidth + gap), y: rollY - 126, width: slotWidth, height: 110 },
+        rect: {
+          x: startX + index * (slotWidth + gap),
+          y: rollY - 126 * s,
+          width: slotWidth,
+          height: 110 * s,
+        },
         text: slot.label,
         role: 'body',
         fill: HUD_PALETTE.paper,
@@ -205,13 +220,13 @@ export function buildHud(input: HudGameInput): HudScreen {
   elements.push({
     id: 'hud:tabs',
     kind: 'panel',
-    rect: { x: 24, y: tabsY, width: frame.width - 48, height: 150 },
+    rect: { x: pad, y: tabsY, width: frame.width - 2 * pad, height: 150 * s },
     fill: HUD_PALETTE.panel,
   })
-  const tabWidth = 320
-  const tabGap = 24
+  const tabWidth = 320 * s
+  const tabGap = 24 * s
   const tabsTotal = tabWidth * PANES.length + tabGap * (PANES.length - 1)
-  const tabsStart = 24 + (frame.width - 48 - tabsTotal) / 2
+  const tabsStart = pad + (frame.width - 2 * pad - tabsTotal) / 2
   const openOffers = view.offers.length
   const propertyActions = commands.filter((command) => PROPERTY_ACTIONS.has(command.name)).length
   PANES.forEach(({ key, label }, index) => {
@@ -219,7 +234,7 @@ export function buildHud(input: HudGameInput): HudScreen {
     elements.push({
       id: `tab:${key}`,
       kind: 'button',
-      rect: { x, y: tabsY + 12, width: tabWidth, height: 126 },
+      rect: { x, y: tabsY + 12 * s, width: tabWidth, height: 126 * s },
       text: label,
       role: 'body',
       fill: HUD_PALETTE.paper,
@@ -232,7 +247,7 @@ export function buildHud(input: HudGameInput): HudScreen {
       elements.push({
         id: `tab-badge:${key}`,
         kind: 'badge',
-        rect: { x: x + tabWidth - 40, y: tabsY + 2, width: 52, height: 52 },
+        rect: { x: x + tabWidth - 40 * s, y: tabsY + 2 * s, width: 52 * s, height: 52 * s },
         text: String(waiting),
         role: 'value',
         fill: HUD_PALETTE.red,

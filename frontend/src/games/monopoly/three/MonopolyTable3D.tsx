@@ -95,6 +95,9 @@ const HOTEL_SIZE = { width: 0.3, height: 0.17, depth: 0.22 } as const
  * *which way* it turned. It is an exponential approach, so it never overshoots and
  * never needs a timeline.
  */
+/** How fast the camera settles over the followed piece, in e-folds per second. */
+const FOCUS_DAMPING = 8
+
 const TURN_DAMPING = 10
 
 /**
@@ -161,7 +164,6 @@ function FollowTurn({
   lastAngleRef,
   match,
   onTurnBy,
-  reduced,
   syncingRef,
   visualAngleRef,
 }: {
@@ -171,7 +173,6 @@ function FollowTurn({
   lastAngleRef: RefObject<number>
   match: MatchState<MonopolyView>
   onTurnBy?: (radians: number) => void
-  reduced: boolean
   syncingRef: RefObject<boolean>
   visualAngleRef: RefObject<number>
 }) {
@@ -191,16 +192,18 @@ function FollowTurn({
     const player = latest.current.view.players.find((candidate) => candidate.seat === turn)
     if (player === undefined) return
     followPointRef.current = cellCenter(player.position)
-    autoRef.current = !reduced
+    // The camera now follows the piece itself (go-look follow change); the table
+    // stays as the player left it instead of turning on its own.
+    autoRef.current = false
     invalidate()
-  }, [turn, reduced, invalidate, followPointRef, autoRef])
+  }, [turn, invalidate, followPointRef, autoRef])
 
   // A throw makes the table follow the piece while it walks; the walk publishes
   // where the piece is (``Tokens``).
   useEffect(() => {
-    autoRef.current = !reduced
+    autoRef.current = false
     invalidate()
-  }, [roll, reduced, invalidate, autoRef])
+  }, [roll, invalidate, autoRef])
 
   // The committed angle moving is the player asking for a turn of their own.
   useEffect(() => {
@@ -416,16 +419,45 @@ function useDragToTurn({
  * one and its projection matrix is right by construction instead of by
  * remembering to update it.
  */
-function SeatCamera({ children }: { children?: ReactNode }) {
-  // The frame's own shape decides the field of view (W6): a square phone frame
-  // needs a wider one or the board's corners fall off it. The frame is the
-  // fixed isometric one (S1 of ``monopoly-go-look.md``); the section overlays
-  // live in screen space, so the camera never changes with the open section.
+function SeatCamera({
+  ownRef,
+  turnRef,
+  following,
+  reduced,
+  children,
+}: {
+  ownRef: RefObject<Point3 | null>
+  turnRef: RefObject<Point3 | null>
+  following: boolean
+  reduced: boolean
+  children?: ReactNode
+}) {
   const size = useThree((state) => state.size)
-  const aspect = size.height === 0 ? 4 / 3 : size.width / size.height
-  // S1 of monopoly-go-look: the board reads from the fixed isometric frame;
-  // the section overlays live in screen space, so the camera never leaves it.
+  const invalidate = useThree((state) => state.invalidate)
+  const aspect = size.height === 0 ? 9 / 16 : size.width / size.height
   const placed = isoCamera(aspect)
+  const nodeRef = useRef<ThreePerspectiveCamera | null>(null)
+  const focusRef = useRef<{ x: number; z: number } | null>(null)
+
+  // The eye stays over the player's own piece, step by step while it walks;
+  // the angle and zoom never change (isoCamera only translates). A spectator
+  // follows the seat on turn instead, and reduced motion snaps without easing.
+  useFrame((_, delta) => {
+    const node = nodeRef.current
+    if (node === null) return
+    const target =
+      ((following ? ownRef.current ?? turnRef.current : turnRef.current) ?? BOARD_CENTER)
+    if (focusRef.current === null) focusRef.current = { x: target.x, z: target.z }
+    const focus = focusRef.current
+    const factor = reduced ? 1 : 1 - Math.exp(-FOCUS_DAMPING * delta)
+    focus.x += (target.x - focus.x) * factor
+    focus.z += (target.z - focus.z) * factor
+    const placedNow = isoCamera(aspect, { x: focus.x, y: 0, z: focus.z })
+    node.position.set(placedNow.position.x, placedNow.position.y, placedNow.position.z)
+    node.rotation.set(placedNow.rotation.x, placedNow.rotation.y, 0, placedNow.rotation.order)
+    if (Math.hypot(target.x - focus.x, target.z - focus.z) > 0.002) invalidate()
+  })
+
   return (
     <PerspectiveCamera
       far={200}
@@ -434,6 +466,7 @@ function SeatCamera({ children }: { children?: ReactNode }) {
       makeDefault
       near={0.1}
       position={[placed.position.x, placed.position.y, placed.position.z]}
+      ref={nodeRef}
       rotation={[placed.rotation.x, placed.rotation.y, 0, placed.rotation.order]}
     >
       {children}
@@ -846,10 +879,13 @@ function placeToken(
 function Tokens({
   match,
   followPointRef,
+  ownPointRef,
 }: {
   match: MatchState<MonopolyView>
   /** Where the table should be facing while a piece walks (X11). */
   followPointRef: RefObject<Point3 | null>
+  /** Where the viewer's own piece stands, updated on every walked step. */
+  ownPointRef: RefObject<Point3 | null>
 }) {
   const seated = seatedTokens(match)
   const reduced = usePrefersReducedMotion()
@@ -873,7 +909,11 @@ function Tokens({
     )
     const before = previous.current
     previous.current = next
-    if (before === null) return
+    if (before === null) {
+      const own = match.view.you === undefined ? undefined : next.get(match.view.you)
+      ownPointRef.current = own === undefined ? null : cellCenter(own)
+      return
+    }
     const startedAt = performance.now() + DICE_TOTAL_MS
     for (const [seat, position] of next) {
       const from = before.get(seat)
@@ -887,6 +927,7 @@ function Tokens({
       if (plan === null) {
         walks.current.delete(seat)
         heading.current.delete(seat)
+        if (seat === match.view.you) ownPointRef.current = cellCenter(position)
         placeToken(node, match.view.players, seat)
         continue
       }
@@ -900,7 +941,7 @@ function Tokens({
       }
     }
     if (walks.current.size > 0) invalidate()
-  }, [match, reduced, invalidate])
+  }, [match, reduced, invalidate, ownPointRef])
 
   useFrame(() => {
     if (walks.current.size === 0) return
@@ -919,6 +960,9 @@ function Tokens({
         // The table follows the piece itself, not the cell it is heading to: the
         // aim moves with the walk instead of stepping at every cell.
         followPointRef.current = { x: node.position.x, y: 0, z: node.position.z }
+        if (seat === match.view.you) {
+          ownPointRef.current = { x: node.position.x, y: 0, z: node.position.z }
+        }
       }
       heading.current.set(seat, pose.to)
       if (pose.done) {
@@ -1161,6 +1205,7 @@ export function MonopolyTable3D({
   // following, and where the eye is right now. Refs and not state: they change per
   // frame, and React has nothing to say about a camera's angle.
   const followPointRef = useRef<Point3 | null>(null)
+  const ownPointRef = useRef<Point3 | null>(null)
   const autoRef = useRef(true)
   const visualAngleRef = useRef(0)
   const syncingRef = useRef(false)
@@ -1233,7 +1278,12 @@ export function MonopolyTable3D({
         {/* The reference photograph is a board on a pale surface: the wood is
             gone, and the background is white so the board is the object. */}
         <color args={['#ffffff']} attach="background" />
-        <SeatCamera>
+        <SeatCamera
+          following={match.view.you !== undefined}
+          ownRef={ownPointRef}
+          reduced={reduced}
+          turnRef={followPointRef}
+        >
           <HudOverlay
             busy={busy}
             cash={cash}
@@ -1263,7 +1313,6 @@ export function MonopolyTable3D({
           lastAngleRef={lastAngleRef}
           match={match}
           onTurnBy={onTurnBy}
-          reduced={reduced}
           syncingRef={syncingRef}
           visualAngleRef={visualAngleRef}
         />
@@ -1294,7 +1343,7 @@ export function MonopolyTable3D({
           <BoardSlab />
             <Cells match={match} onSelect={select} selected={selected} />
           <Buildings view={match.view} />
-          <Tokens followPointRef={followPointRef} match={match} />
+          <Tokens followPointRef={followPointRef} match={match} ownPointRef={ownPointRef} />
           {selected !== null && <SelectedFrame index={selected} />}
           <BoardCentre
             decks={match.view.decks}

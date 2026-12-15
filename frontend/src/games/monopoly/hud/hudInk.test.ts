@@ -74,6 +74,14 @@ describe('paintElement, one HUD piece', () => {
     expect(ctx.of('fill').length + ctx.of('stroke').length).toBeGreaterThan(0)
   })
 
+  it('scales the face with the piece on a compact frame', () => {
+    const ctx = new RecordingContext()
+    paintElement(ctx as unknown as CanvasRenderingContext2D, ROLL, 0.5)
+    const size = /(\d+(?:\.\d+)?)px/.exec(ctx.of('fillText')[0].font ?? '')
+
+    expect(Number(size?.[1])).toBe(HUD_TEXT.button.size * 0.5)
+  })
+
   it('nudges a pressed piece down by its press offset', () => {
     const still = paint(ROLL).of('fillText')[0].args[1]
     const pressed = paint({ ...ROLL, pressOffset: 6 }).of('fillText')[0].args[1]

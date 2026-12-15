@@ -49,13 +49,14 @@ export function paintHudText(
   role: HudTextRole,
   centre: { x: number; y: number },
   maxWidth?: number,
+  scale = 1,
 ): void {
   const face = HUD_TEXT[role]
-  ctx.font = `${face.weight} ${face.size}px ${HUD_FONT_STACK}`
+  ctx.font = `${face.weight} ${face.size * scale}px ${HUD_FONT_STACK}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   if (face.outline > 0) {
-    ctx.lineWidth = face.outline
+    ctx.lineWidth = face.outline * scale
     ctx.lineJoin = 'round'
     ctx.strokeStyle = face.outlineInk
     ctx.strokeText(text, centre.x, centre.y, maxWidth)
@@ -189,7 +190,11 @@ const ICON_DRAWERS: Record<HudIcon, IconDrawer> = {
 }
 
 /** Paint one HUD piece inside its own rect. */
-export function paintElement(ctx: CanvasRenderingContext2D, element: HudElement): void {
+export function paintElement(
+  ctx: CanvasRenderingContext2D,
+  element: HudElement,
+  scale = 1,
+): void {
   const rect = { ...element.rect, y: element.rect.y + (element.pressOffset ?? 0) }
   const disabled = element.enabled === false
   const fill = disabled ? DISABLED_FILL : (element.fill ?? HUD_PALETTE.panel)
@@ -221,6 +226,7 @@ export function paintElement(ctx: CanvasRenderingContext2D, element: HudElement)
       role,
       { x: rect.x + rect.width / 2, y: rect.y + rect.height * (withIcon ? 0.68 : 0.5) },
       rect.width - 28,
+      scale,
     )
   }
   if (element.icon !== undefined) {
@@ -236,21 +242,25 @@ export function paintElement(ctx: CanvasRenderingContext2D, element: HudElement)
   }
   if (element.lines !== undefined) {
     const face = HUD_TEXT.body
-    ctx.font = `${face.weight} ${face.size}px ${HUD_FONT_STACK}`
+    ctx.font = `${face.weight} ${face.size * scale}px ${HUD_FONT_STACK}`
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = HUD_PALETTE.ink
-    let y = rect.y + 78
+    let y = rect.y + 78 * scale
     for (const line of element.lines) {
-      ctx.fillText(line, rect.x + 36, y, rect.width - 72)
-      y += 48
+      ctx.fillText(line, rect.x + 36 * scale, y, rect.width - 72 * scale)
+      y += 48 * scale
     }
   }
 }
 
 /** Paint every element of the HUD in the order the model lists them. */
-export function paintHudScreen(ctx: CanvasRenderingContext2D, screen: HudScreen): void {
+export function paintHudScreen(
+  ctx: CanvasRenderingContext2D,
+  screen: HudScreen,
+  scale = 1,
+): void {
   for (const element of screen.elements) {
-    paintElement(ctx, element)
+    paintElement(ctx, element, scale)
   }
 }

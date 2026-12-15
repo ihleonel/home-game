@@ -89,6 +89,14 @@ export function hudFrame(aspect: number): { width: number; height: number } {
   return { width: HUD_SCREEN.width, height }
 }
 
+/**
+ * How much the HUD shrinks on short frames so the board stays visible (mobile):
+ * full size on the 1920-tall reference frame, down to half on a 800-tall one.
+ */
+export function hudScale(frame: { width: number; height: number }): number {
+  return Math.min(1, Math.max(0.5, frame.height / 1600))
+}
+
 /** A pointer in the drawn canvas, mapped into the same frame the model laid out. */
 export function hudPoint(
   point: { x: number; y: number },
