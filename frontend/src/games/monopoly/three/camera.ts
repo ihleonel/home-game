@@ -440,3 +440,45 @@ export function sectionCamera(
     fov: fovForPoints(position, target, corners, aspect),
   }
 }
+
+/** The elevation of the fixed isometric view, in degrees (S1 of ``monopoly-go-look.md``). */
+export const ISO_ELEVATION_DEGREES = 38
+
+/** The azimuth of the isometric view: a corner, so the square reads as a diamond. */
+export const ISO_AZIMUTH_DEGREES = 45
+
+/** How far out the camera stands along the isometric ray, in cells. */
+export const ISO_DISTANCE = 26
+
+/**
+ * The fixed isometric camera of the match view (S1 of ``monopoly-go-look.md``).
+ *
+ * It looks at the middle of the board from its +x/+z corner, 38 degrees above
+ * the table, and its field of view is solved so the four corners of the board
+ * fit the frame at any aspect. Unlike ``cameraFor`` it does not depend on the
+ * seat: every player and the spectator read the same frame, and turning the
+ * table rotates it under a stationary camera.
+ */
+export function isoCamera(aspect: number = 4 / 3): SeatCamera {
+  const azimuth = (ISO_AZIMUTH_DEGREES * Math.PI) / 180
+  const elevation = (ISO_ELEVATION_DEGREES * Math.PI) / 180
+  const target: Point3 = { x: BOARD_CENTER.x, y: 0, z: BOARD_CENTER.z }
+  const horizontal = Math.cos(elevation) * ISO_DISTANCE
+  const position: Point3 = {
+    x: target.x + Math.sin(azimuth) * horizontal,
+    y: Math.sin(elevation) * ISO_DISTANCE,
+    z: target.z + Math.cos(azimuth) * horizontal,
+  }
+  const corners: Point3[] = [
+    { x: 0, y: 0, z: 0 },
+    { x: GRID_SIZE, y: 0, z: 0 },
+    { x: GRID_SIZE, y: 0, z: GRID_SIZE },
+    { x: 0, y: 0, z: GRID_SIZE },
+  ]
+  return {
+    position,
+    target,
+    rotation: rotationLookingAt(position, target),
+    fov: fovForPoints(position, target, corners, aspect),
+  }
+}

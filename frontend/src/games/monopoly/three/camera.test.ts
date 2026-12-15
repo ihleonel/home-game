@@ -12,6 +12,7 @@ import {
   SEAT_FOV,
   cameraFor,
   cellCenter,
+  isoCamera,
   centrePrintRotation,
   nearestTurn,
   seatAzimuth,
@@ -528,6 +529,62 @@ describe('the camera of a printed section', () => {
       expect(placed.position.y).toBeGreaterThan(placed.target.y)
       expect(placed.rotation.x).toBeLessThan(0)
       expect(cameraOut).toBeGreaterThan(targetOut)
+    }
+  })
+})
+
+describe('the fixed isometric camera', () => {
+  function insideIso(aspect: number, point: Point3): boolean {
+    const { position, target, fov } = isoCamera(aspect)
+    const forward = {
+      x: target.x - position.x,
+      y: target.y - position.y,
+      z: target.z - position.z,
+    }
+    const length = Math.hypot(forward.x, forward.y, forward.z)
+    const f = { x: forward.x / length, y: forward.y / length, z: forward.z / length }
+    const rightLength = Math.hypot(f.z, f.x) || 1
+    const r = { x: f.z / rightLength, y: 0, z: -f.x / rightLength }
+    const u = {
+      x: r.y * f.z - r.z * f.y,
+      y: r.z * f.x - r.x * f.z,
+      z: r.x * f.y - r.y * f.x,
+    }
+    const d = { x: point.x - position.x, y: point.y - position.y, z: point.z - position.z }
+    const depth = Math.abs(d.x * f.x + d.y * f.y + d.z * f.z)
+    const across = Math.abs(d.x * r.x + d.y * r.y + d.z * r.z)
+    const vertical = Math.abs(d.x * u.x + d.y * u.y + d.z * u.z)
+    const half = (fov * Math.PI) / 360
+    return vertical <= Math.tan(half) * depth && across <= Math.tan(half) * aspect * depth
+  }
+
+  const corners: Point3[] = [
+    { x: 0, y: 0, z: 0 },
+    { x: GRID_SIZE, y: 0, z: 0 },
+    { x: GRID_SIZE, y: 0, z: GRID_SIZE },
+    { x: 0, y: 0, z: GRID_SIZE },
+  ]
+
+  it('stands over the board diagonal, above the table, looking down at its middle', () => {
+    const placed = isoCamera(4 / 3)
+    const dx = placed.position.x - BOARD_CENTER.x
+    const dy = placed.position.y
+    const dz = placed.position.z - BOARD_CENTER.z
+    const distance = Math.hypot(dx, dy, dz)
+    const elevation = (Math.asin(dy / distance) * 180) / Math.PI
+
+    expect(dx).toBeGreaterThan(0)
+    expect(dx).toBeCloseTo(dz, 6)
+    expect(elevation).toBeCloseTo(38, 6)
+    expect(placed.rotation.x).toBeLessThan(0)
+    expect(placed.target).toEqual({ x: BOARD_CENTER.x, y: 0, z: BOARD_CENTER.z })
+  })
+
+  it('frames the whole board at every aspect', () => {
+    for (const aspect of [0.45, 0.62, 1, 1.33, 1.78, 2.4]) {
+      for (const corner of corners) {
+        expect([aspect, insideIso(aspect, corner)]).toEqual([aspect, true])
+      }
     }
   })
 })

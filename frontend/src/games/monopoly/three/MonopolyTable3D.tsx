@@ -31,6 +31,7 @@ import type { MatchState } from '../../registry'
 import type { MonopolyDecks, MonopolyPlayer, MonopolyView } from '../view'
 import {
   BOARD_CENTER,
+  isoCamera,
   sectionCamera,
   cellCenter,
   centrePrintRotation,
@@ -424,7 +425,9 @@ function SeatCamera({
   // the other two (S5), carried with the table's turn.
   const size = useThree((state) => state.size)
   const aspect = size.height === 0 ? 4 / 3 : size.width / size.height
-  const placed = sectionCamera(seat, pane, aspect, angle)
+  // S1 of monopoly-go-look: the board reads from the fixed isometric frame;
+  // the other two sections keep their framed plate until the HUD replaces them.
+  const placed = pane === 'tablero' ? isoCamera(aspect) : sectionCamera(seat, pane, aspect, angle)
   return (
     <PerspectiveCamera
       far={200}
