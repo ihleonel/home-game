@@ -1665,19 +1665,6 @@
   min-width: 0;
 }
 
-.monopoly-centre-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.2rem 0.9rem;
-  width: auto;
-  max-width: min(64rem, 100%);
-  padding: 0;
-  background: none;
-  font-size: 0.8rem;
-  text-align: left;
-}
 
 /* A strip is one line of facts, so each block stops being a column. */
 .monopoly-centre-strip .monopoly-status {
@@ -1927,11 +1914,6 @@
     grid-row: 2;
     grid-column: 2;
     justify-self: end;
-  }
-
-
-  .monopoly-centre-strip {
-    max-width: 100%;
   }
 }
 

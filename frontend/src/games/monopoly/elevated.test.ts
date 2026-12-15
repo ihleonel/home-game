@@ -4,8 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MatchSeatRosterEntry } from '../matchRoster'
 import type { MatchState } from '../registry'
-import { AUCTION_SIZE, CARD_SIZE, buildAuction, buildCard } from './elevated'
-import { pressedCommand } from './three/consolePick'
+import { buildAuction, buildCard } from './elevated'
 import type { MonopolyAction, MonopolyPlayer, MonopolyView } from './view'
 
 const roster: MatchSeatRosterEntry[] = [
@@ -155,45 +154,5 @@ describe('buildCard, the elevated card dialog plate', () => {
     expect(plate?.actions).toEqual([
       { id: 'confirm_card', label: 'Aceptá la carta.', enabled: false, rect: cardRow(0) },
     ])
-  })
-})
-
-describe('pressedCommand, what a press on an elevated plate submits', () => {
-  const uvOf = (x: number, y: number, size: { width: number; height: number }) => ({
-    x: x / size.width,
-    y: 1 - y / size.height,
-  })
-  const auctionMatch = matchWith({
-    auction: { space: 3, high_bid: 120, high_bidder: 'seat-0', waiting_for: ['seat-1'] },
-    actions: [bid, pass],
-  })
-  const drawnMatch = matchWith({
-    pending: { kind: 'card', deck: 'chance', id: '13', title: 'Multa por exceso de velocidad: $15.' },
-    actions: [{ name: 'confirm_card', prompt: 'Aceptá la carta.', options: [], freeform: false }],
-  })
-
-  it('submits a bid step, pass and the card accept from their rows', () => {
-    const auction = buildAuction(auctionMatch, false)
-    const card = buildCard(drawnMatch, false)
-    if (auction === null || card === null) throw new Error('expected both plates')
-
-    expect(pressedCommand(auction, uvOf(256, 212 + 36 + 16, AUCTION_SIZE), AUCTION_SIZE)).toEqual({
-      name: 'bid',
-      value: '130',
-    })
-    expect(
-      pressedCommand(auction, uvOf(256, 212 + 3 * 36 + 16, AUCTION_SIZE), AUCTION_SIZE),
-    ).toEqual({ name: 'pass', value: null })
-    expect(pressedCommand(card, uvOf(256, 132 + 16, CARD_SIZE), CARD_SIZE)).toEqual({
-      name: 'confirm_card',
-      value: null,
-    })
-  })
-
-  it('submits nothing when the row is disabled', () => {
-    const card = buildCard(drawnMatch, true)
-    if (card === null) throw new Error('expected the card plate')
-
-    expect(pressedCommand(card, uvOf(256, 148, CARD_SIZE), CARD_SIZE)).toBeNull()
   })
 })

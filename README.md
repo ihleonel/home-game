@@ -160,26 +160,24 @@ The catalog is served from the game registry, so a game exists in HomeGame exact
   that come to rest showing what the server rolled, and they leave when the turn moves on; the piece
   that throw moved then walks its cells one by one, or leaps once to a cell a card or the jail sent it
   to. The table turns by itself towards the piece of the player whose turn starts, follows that piece
-  while it walks, and gives the player the hand back the moment they drag it. The game's own chrome is printed on the table as a console plate in front of the board, generated
-  at mount from one pure model (``console.ts`` + ``surface.ts``) that three readers consume: the 2D
-  painter, the atlas and the accessible mirror. The console carries the turn readout (the turn, the
-  last throw, the drawn card and the open auction), the tapped space's deed and rent schedule, the
-  three printed tabs ``Tablero``, ``Cartera`` and ``Mesa``, and the offered actions as rows beside
-  the readout, each option labelled with the server's verb and the money it moves, with the property
-  actions the seat could take printed greyed while the server does not list them; the actions
-  another block owns -- the offer answers, the card accept, the trade form -- stay with that block.
-  Choosing a tab moves the camera to that section: the board keeps the seat's own camera and
-  ``Mesa``/``Cartera`` frame their plate on the console, carried with the table's turn. The trade,
-  the open auction and the drawn card open as elevated plates over the table, each with its own
-  texture; the trade's two cash fields are real clipped ``<input type="number">`` elements inside
-  the accessible mirror, the canvas paints their value and a press focuses the matching input for
-  typing and IME. **None of that chrome is visible in HTML**: the tab list, the three panes, the
-  roster, the offers, the trade form, the debt, the action strip and the card dialog all live
-  clipped inside the accessible mirror (1px, ``clip-path: inset(50%)``, never ``display: none``), so
-  the keyboard and the screen reader keep the same path -- the forty board buttons, the tablist's
-  arrows and Home/End and every action button stay reachable -- and the canvas wraps
-  ``aria-hidden``; without a rendered scene the flat board and the panel are still drawn as the
-  fallback the DOM-less suite exercises. **The scene now draws continuously**, because the pieces breathe: a
+  while it walks, and gives the player the hand back the moment they drag it. The match is read from a fixed isometric frame -- the camera looks at the board's middle from the
+  +x/+z corner 38 degrees above the table, the same for every seat -- with the board as a rounded
+  3D slab over a low-poly city: a sidewalk band, twelve deterministic blocks with painted windows,
+  trees and lamps. The game's chrome is a screen-space HUD drawn in the same WebGL canvas as a
+  camera-attached quad, laid out in a virtual frame that follows the canvas aspect: the top bar
+  carries the seat chip and the animated cash, a bubble names the turn, the gold primary button
+  rolls the dice, secondary buttons expand the other offered actions (three plus an ellipsis), the
+  bottom bar keeps the three tabs ``Tablero``, ``Cartera`` and ``Mesa`` with their waiting badges,
+  and the open section prints as a HUD panel read from the console model. The trade, the open
+  auction and the drawn card are HUD modals built from the same pure plate models; the trade's two
+  cash fields are real clipped ``<input type="number">`` elements inside the accessible mirror, the
+  HUD paints their value and a press focuses the input for typing and IME. **None of that chrome
+  is visible in HTML**: the tab list, the three panes, the roster, the offers, the trade form, the
+  debt, the action strip and the card dialog all live clipped inside the accessible mirror (1px,
+  ``clip-path: inset(50%)``, never ``display: none``), so the keyboard and the screen reader keep
+  the same path -- the forty board buttons, the tablist's arrows and Home/End and every action
+  button stay reachable -- and the canvas wraps ``aria-hidden``; without a rendered scene the flat
+  board and the panel are still drawn as the fallback the DOM-less suite exercises. **The scene now draws continuously**, because the pieces breathe: a
   floating token asks for the next frame itself, where the table used to render only on demand. The
   scene costs about 356 kB gzip in the single initial chunk -- the price of a
   renderer, measured rather than estimated, and the reason to code-split it behind the tab if the
@@ -193,26 +191,21 @@ The catalog is served from the game registry, so a game exists in HomeGame exact
   that set the look, and the iron, the boot and the neutral counter were drawn in the same weight. The
   room offers **ten markers** for a table of eight seats, because a marker reserves nothing. What it
   does not do, yet: there is no depth of field, and the framing shows the
-  whole board instead of cropping it the way the reference photograph does. The three views survive as printed tabs on the console: the board carries the board, ``Cartera``
-  the own seat's economy -- its capital, the jail restriction while jailed and the jail cards while
-  held, then its properties grouped by colour with the level of each built one and the mortgaged
-  ones told apart -- and ``Mesa`` the roster with every seat's tone, cash and space, the bank's
-  houses and hotels, the open offers with their sides and validity and the open auction. The offered
-  actions and the open debt stay always on screen in the actions plate, so a view change never hides
-  an obligation the seat still has to answer, and the ``Mesa`` tab still announces the count of
-  offers waiting in it while the ``Cartera`` tab announces the count of actions waiting on the
-  seat's own properties. Trading composes in the elevated trade plate when the server offers
-  ``propose``: the receiver cycles among the other seats still in the match, the own properties to
-  give and the receiver's to ask for toggle with a mark, the two cash amounts stay within the cash
-  the view shows, and one row composes the value the server grades; the open offers are listed with
-  their terms and validity, and accept and reject are offered to the receiver while withdraw is
-  offered to the proposer, never a button the server did not offer. The board is read-only on
-  purpose -- buying, building, mortgaging and trading belong to the offered actions and to the trade
-  plate -- the spectator sees the same board and no buttons at all, and the panel still submits the
+  whole board instead of cropping it the way the reference photograph does. The three views are HUD tabs: ``Tablero`` carries the board, ``Cartera`` the own seat's economy --
+  its capital, the jail restriction while jailed and the jail cards while held, then its properties
+  grouped by colour with the level of each built one and the mortgaged ones told apart -- and
+  ``Mesa`` the roster with every seat's tone, cash and space, the bank's houses and hotels, the
+  offers and the open auction, each printed as a HUD panel from the console model. Trading composes
+  in the trade modal when the server offers ``propose``: the receiver cycles among the other seats
+  still in the match, the own properties to give and the receiver's to ask for toggle with a mark,
+  the two cash amounts stay within the cash the view shows, and one row composes the value the
+  server grades; the open offers are listed with their terms and validity. The board is read-only on
+  purpose -- buying, building, mortgaging and trading belong to the offered actions and the trade
+  modal -- the spectator sees the same board and no buttons at all, and the panel still submits the
   actions it was handed and never decides which ones are legal. The
   board's static data (the 40 spaces and the 22 deeds) is duplicated in TypeScript with a
   fidelity test on each side, so it does not travel in every match frame. What the tests do not
-  reach is the CSS itself: the console and elevated plates' look, the bright palette and the light tints the wallet
+  reach is the CSS itself: the HUD and isometric scene's look, the bright palette and the light tints the wallet
   cards wear, the `hidden` rule that takes the two closed views off the screen -- the tests reach the
   attribute, never the `display` it has to resolve to -- the token wrapping, the colour bands and the
   little houses and hotel block, and the mortgaged stripe and its struck price over them, are

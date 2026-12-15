@@ -29,12 +29,11 @@ import { HUD_PALETTE } from '../hud/hudTokens'
 import { badgeTexture } from './badgeTexture'
 import { buildHud, pressedHud } from '../hud/hud'
 import type { HudPress } from '../hud/hud'
-import { hudFrame } from '../hud/hudSurface'
+import { buildHudDialog, dialogPress } from '../hud/hudDialog'
+import { hudAt, hudFrame } from '../hud/hudSurface'
 import { hudTexture } from '../hud/hudTexture'
 import { CityScenery } from './Scenery3D'
-import { buildConsole } from '../console'
-import { Console3D } from './Console3D'
-import { BOARD_TOP, CONSOLE_PLACE, SLAB_THICKNESS } from './consolePlace'
+import { BOARD_TOP, SLAB_THICKNESS } from './consolePlace'
 import { GRID_SIZE, spaceSide } from '../grid'
 import type { MatchState } from '../../registry'
 import type { MonopolyDecks, MonopolyPlayer, MonopolyView } from '../view'
@@ -49,16 +48,13 @@ import {
   turnToFace,
 } from './camera'
 import type { Point3 } from './camera'
-import { pressedAction, pressedCommand, pressedPane, pressedTrade } from './consolePick'
-import { AUCTION_SIZE, CARD_SIZE, buildAuction, buildCard } from '../elevated'
 import type { MonopolyPane } from '../panes'
 import {
   EMPTY_TRADE_DRAFT,
-  TRADE_SIZE,
   applyTradePress,
-  buildTrade,
   composeTradeValue,
   tradeCandidates,
+  tradePressFromId,
 } from '../trade'
 import type { MonopolyTradeDraft } from '../trade'
 import { toTexture } from './canvasTexture'
@@ -464,21 +460,35 @@ function HudOverlay({
   pane,
   busy,
   cash,
+  trade,
+  tradeOpen,
   onPress,
+  onDialogAction,
 }: {
   match: MatchState<MonopolyView>
   pane: MonopolyPane
   busy: boolean
   cash?: number
-  onPress: (press: HudPress | null) => void
+  trade: MonopolyTradeDraft
+  tradeOpen: boolean
+  onPress: (press: HudPress) => void
+  onDialogAction: (actionId: string) => void
 }) {
   const size = useThree((state) => state.size)
   const camera = useThree((state) => state.camera) as ThreePerspectiveCamera
   const aspect = size.height === 0 ? 9 / 16 : size.width / size.height
   const frame = useMemo(() => hudFrame(aspect), [aspect])
-  const screen = useMemo(
+  const base = useMemo(
     () => buildHud({ match, pane, busy, cash, frame }),
     [match, pane, busy, cash, frame],
+  )
+  const dialog = useMemo(
+    () => buildHudDialog({ match, trade, tradeOpen, busy, frame }),
+    [match, trade, tradeOpen, busy, frame],
+  )
+  const screen = useMemo(
+    () => ({ elements: [...base.elements, ...(dialog?.elements ?? [])] }),
+    [base, dialog],
   )
   const key = useMemo(() => JSON.stringify(screen), [screen])
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -490,10 +500,21 @@ function HudOverlay({
       frustumCulled={false}
       onClick={(event) => {
         if (event.uv === undefined) return
-        const press = pressedHud(screen, {
-          x: event.uv.x * frame.width,
-          y: (1 - event.uv.y) * frame.height,
-        })
+        const point = { x: event.uv.x * frame.width, y: (1 - event.uv.y) * frame.height }
+        if (dialog !== null) {
+          const actionId = dialogPress(dialog, point)
+          if (actionId !== null) {
+            event.stopPropagation()
+            onDialogAction(actionId)
+            return
+          }
+          if (hudAt(dialog, point) !== null) {
+            // The modal swallows presses on its veil so the scene behind stays still.
+            event.stopPropagation()
+            return
+          }
+        }
+        const press = pressedHud(base, point)
         if (press === null) return
         event.stopPropagation()
         onPress(press)
@@ -1124,17 +1145,33 @@ export function MonopolyTable3D({
     onSelect(index)
   }
 
-  // The console's content, read from the same view the board draws. Rebuilt when
-  // the match, the open space or the section changes, and nowhere else.
-  const consoleModel = useMemo(
-    () => buildConsole(match, selected, pane, busy, tradeOpen),
-    [match, selected, pane, busy, tradeOpen],
-  )
-  // The elevated trade plate: its own model in its own texture size.
-  const tradeModel = useMemo(() => buildTrade(match, trade, busy), [match, trade, busy])
-  // The auction and the drawn card: plates that exist only while the view says so.
-  const auctionModel = useMemo(() => buildAuction(match, busy), [match, busy])
-  const cardModel = useMemo(() => buildCard(match, busy), [match, busy])
+  // What a press on a modal row asks for (T14): trade rows go through the
+  // pure trade transitions, the auction and card rows are server commands.
+  const handleDialogAction = (actionId: string): void => {
+    const tradePress = tradePressFromId(actionId)
+    if (tradePress !== null) {
+      if (tradePress.kind === 'close') {
+        onTradeOpenChange?.(false)
+        return
+      }
+      if (tradePress.kind === 'send') {
+        const composed = composeTradeValue(trade)
+        if (composed !== null) onAction?.('propose', composed)
+        return
+      }
+      if (tradePress.kind === 'cash') {
+        const id =
+          tradePress.side === 'give' ? 'monopoly-trade-give-cash' : 'monopoly-trade-want-cash'
+        document.getElementById(id)?.focus()
+        return
+      }
+      onTradeChange?.(applyTradePress(trade, tradeCandidates(match.view), tradePress))
+      return
+    }
+    const at = actionId.indexOf(':')
+    if (at === -1) onAction?.(actionId, null)
+    else onAction?.(actionId.slice(0, at), actionId.slice(at + 1))
+  }
 
   return (
     <div aria-hidden="true" className="monopoly-table3d" {...turning.handlers}>
@@ -1173,7 +1210,10 @@ export function MonopolyTable3D({
               }
               onAction?.(press.name, press.value)
             }}
+            onDialogAction={handleDialogAction}
             pane={pane}
+            trade={trade}
+            tradeOpen={tradeOpen}
           />
         </SeatCamera>
         <FollowTurn
@@ -1222,87 +1262,8 @@ export function MonopolyTable3D({
             seat={seat}
             turn={match.view.turn}
           />
-          {/* The console, in front of the board's near edge. A press lands on
-              the plane's uv and the pure pick rule decides whether it was a
-              printed tab, so the scene and the DOM strip share one source. */}
-          <Console3D
-            model={consoleModel}
-            onPress={(uv) => {
-              const next = pressedPane(consoleModel, uv)
-              if (next !== null) {
-                onViewChange?.(next)
-                return
-              }
-              const submitted = pressedAction(consoleModel, uv)
-              if (submitted === null) return
-              if (submitted.name === 'trade' && submitted.value === 'open') {
-                onTradeOpenChange?.(true)
-                return
-              }
-              onAction?.(submitted.name, submitted.value)
-            }}
-            position={CONSOLE_PLACE.position}
-            width={CONSOLE_PLACE.width}
-          />
         </TurningBoard>
 
-        {/* The open auction (T14): the server's bid ladder as rows over the table. */}
-        {auctionModel !== null && (
-          <Console3D
-            model={auctionModel}
-            onPress={(uv) => {
-              const command = pressedCommand(auctionModel, uv, AUCTION_SIZE)
-              if (command !== null) onAction?.(command.name, command.value)
-            }}
-            position={[BOARD_CENTER.x, BOARD_TOP + 2.4, BOARD_CENTER.z]}
-            size={AUCTION_SIZE}
-            width={5.5}
-          />
-        )}
-        {/* The drawn card dialog (T14): deck, title and the accept row. */}
-        {cardModel !== null && (
-          <Console3D
-            model={cardModel}
-            onPress={(uv) => {
-              const command = pressedCommand(cardModel, uv, CARD_SIZE)
-              if (command !== null) onAction?.(command.name, command.value)
-            }}
-            position={[BOARD_CENTER.x, BOARD_TOP + 2.4, BOARD_CENTER.z]}
-            size={CARD_SIZE}
-            width={5.5}
-          />
-        )}
-
-        {/* The elevated trade plate (S3, T13): its own texture above the table,
-            outside the turning board so the form does not spin with it. */}
-        {tradeOpen && (
-          <Console3D
-            model={tradeModel}
-            onPress={(uv) => {
-              const press = pressedTrade(tradeModel, uv)
-              if (press === null) return
-              if (press.kind === 'close') {
-                onTradeOpenChange?.(false)
-                return
-              }
-              if (press.kind === 'send') {
-                const composed = composeTradeValue(trade)
-                if (composed !== null) onAction?.('propose', composed)
-                return
-              }
-              if (press.kind === 'cash') {
-                const id =
-                  press.side === 'give' ? 'monopoly-trade-give-cash' : 'monopoly-trade-want-cash'
-                document.getElementById(id)?.focus()
-                return
-              }
-              onTradeChange?.(applyTradePress(trade, tradeCandidates(match.view), press))
-            }}
-            position={[BOARD_CENTER.x, BOARD_TOP + 2.4, BOARD_CENTER.z]}
-            size={TRADE_SIZE}
-            width={6}
-          />
-        )}
       </Canvas>
     </div>
   )

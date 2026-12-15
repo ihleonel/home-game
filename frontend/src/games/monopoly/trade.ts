@@ -216,3 +216,21 @@ export function applyTradePress(
       return trade
   }
 }
+
+/**
+ * The trade press an action id names, or ``null`` for an id that is not a
+ * trade row. Shared by the console pick and the HUD modal so both read the
+ * plate's ids the same way.
+ */
+export function tradePressFromId(id: string): TradePress | null {
+  if (id === 'trade:receiver') return { kind: 'receiver' }
+  if (id === 'trade:cash:give') return { kind: 'cash', side: 'give' }
+  if (id === 'trade:cash:want') return { kind: 'cash', side: 'want' }
+  if (id === 'trade:send') return { kind: 'send' }
+  if (id === 'trade:close') return { kind: 'close' }
+  const give = /^trade:give:(\d+)$/.exec(id)
+  if (give !== null) return { kind: 'give', index: Number(give[1]) }
+  const want = /^trade:want:(\d+)$/.exec(id)
+  if (want !== null) return { kind: 'want', index: Number(want[1]) }
+  return null
+}

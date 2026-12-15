@@ -4,13 +4,13 @@
 import { describe, expect, it } from 'vitest'
 import type { MatchSeatRosterEntry } from '../matchRoster'
 import type { MatchState } from '../registry'
-import { pressedTrade } from './three/consolePick'
 import {
   EMPTY_TRADE_DRAFT,
   applyTradePress,
   buildTrade,
   nextReceiver,
   tradeCandidates,
+  tradePressFromId,
 } from './trade'
 import type { MonopolyTradeDraft } from './trade'
 import type { MonopolyPlayer, MonopolyView } from './view'
@@ -156,40 +156,20 @@ describe('buildTrade, the elevated trade plate', () => {
   })
 })
 
-/** The ``uv`` of a texture point of the trade plate, the way three reports it. */
-function tradeUv(x: number, y: number): { x: number; y: number } {
-  return { x: x / 512, y: 1 - y / 512 }
-}
-
-/** The centre of a trade row. */
-function rowCentre(index: number): { x: number; y: number } {
-  return tradeUv(256, 160 + index * 36 + 16)
-}
-
-describe('pressedTrade, what a press on the trade plate asks for', () => {
-  const empty = buildTrade(MATCH, EMPTY_TRADE_DRAFT, false)
-  const chosen = buildTrade(MATCH, { ...EMPTY_TRADE_DRAFT, receiver: 'seat-1' }, false)
-
-  it('resolves the receiver, a give row, both cash rows and closing', () => {
-    expect(pressedTrade(empty, rowCentre(0))).toEqual({ kind: 'receiver' })
-    expect(pressedTrade(empty, rowCentre(1))).toEqual({ kind: 'give', index: 1 })
-    expect(pressedTrade(empty, rowCentre(2))).toEqual({ kind: 'cash', side: 'give' })
-    expect(pressedTrade(empty, rowCentre(3))).toEqual({ kind: 'cash', side: 'want' })
-    expect(pressedTrade(empty, rowCentre(5))).toEqual({ kind: 'close' })
+describe('tradePressFromId, what a trade row asks for', () => {
+  it('maps the receiver, give, want, cash, send and close ids', () => {
+    expect(tradePressFromId('trade:receiver')).toEqual({ kind: 'receiver' })
+    expect(tradePressFromId('trade:give:1')).toEqual({ kind: 'give', index: 1 })
+    expect(tradePressFromId('trade:want:5')).toEqual({ kind: 'want', index: 5 })
+    expect(tradePressFromId('trade:cash:give')).toEqual({ kind: 'cash', side: 'give' })
+    expect(tradePressFromId('trade:cash:want')).toEqual({ kind: 'cash', side: 'want' })
+    expect(tradePressFromId('trade:send')).toEqual({ kind: 'send' })
+    expect(tradePressFromId('trade:close')).toEqual({ kind: 'close' })
   })
 
-  it('resolves sending only once a receiver makes the trade sendable', () => {
-    expect(pressedTrade(empty, rowCentre(4))).toBeNull()
-    expect(pressedTrade(chosen, rowCentre(5))).toEqual({ kind: 'send' })
-  })
-
-  it('resolves a want row of the chosen receiver', () => {
-    expect(pressedTrade(chosen, rowCentre(2))).toEqual({ kind: 'want', index: 5 })
-  })
-
-  it('resolves nothing over the lines or outside the plate', () => {
-    expect(pressedTrade(empty, tradeUv(256, 100))).toBeNull()
-    expect(pressedTrade(empty, tradeUv(600, 100))).toBeNull()
+  it('answers null for an id that is not a trade row', () => {
+    expect(tradePressFromId('bid:130')).toBeNull()
+    expect(tradePressFromId('confirm_card')).toBeNull()
   })
 })
 
