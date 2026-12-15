@@ -973,7 +973,6 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
       onViewChange={setPane}
       boardScene={
         <MonopolyTable3D
-          active={pane === 'tablero'}
           match={match}
           onSelect={setSelected}
           seat={match.seatIndex ?? 0}
@@ -1317,94 +1316,21 @@ export function MonopolyPanelLayout({
    * sees (S6 of ``monopoly-3d-table.md``). It is one value so the spectator's
    * history can sit beside it without drawing the board twice.
    */
-  const tablero =
+  const mirrorBoard =
     boardScene === undefined ? (
       <MonopolyBoard match={match} selected={selected} onSelect={onSelect} />
     ) : (
-      <div className="monopoly-scene">
-        {boardScene}
-        {sceneRotation !== undefined && (
-          /*
-            X2: the board is turned by dragging it. These two stay in the DOM
-            as the keyboard path -- a drag has none -- and the stylesheet keeps
-            them clipped until one of them takes focus.
-          */
-          <div className="monopoly-scene-turns" role="group" aria-label="Giro del tablero">
-            <button
-              aria-label="Girar el tablero a la izquierda"
-              className="monopoly-viewport-button"
-              onClick={() => sceneRotation.onRotate(-1)}
-              type="button"
-            >
-              ↺
-            </button>
-            <button
-              aria-label="Girar el tablero a la derecha"
-              className="monopoly-viewport-button"
-              onClick={() => sceneRotation.onRotate(1)}
-              type="button"
-            >
-              ↻
-            </button>
-          </div>
-        )}
-        {/*
-          S6: the accessible board. A canvas is invisible to a screen reader
-          and unreachable by the keyboard, so the forty buttons are still
-          here -- clipped out of sight, never ``display: none``, because that
-          would take away both the tab order and the announcement.
-        */}
-        <div className="monopoly-table-mirror">
-          {own !== null && canPropose && (
-            <>
-              {/* S3: the numeric trade fields live in the mirror. The canvas
-                  paints the draft's value; these inputs take the typing, the
-                  focus and the IME. */}
-              <input
-                className="monopoly-trade-cash monopoly-trade-give-cash"
-                disabled={busy}
-                id="monopoly-trade-give-cash"
-                max={Math.max(own.cash, 0)}
-                min={0}
-                onChange={(event) =>
-                  onTradeChange({ ...trade, giveCash: clampedCash(event.target.value, own.cash) })
-                }
-                type="number"
-                value={trade.giveCash}
-              />
-              <input
-                className="monopoly-trade-cash monopoly-trade-want-cash"
-                disabled={busy}
-                id="monopoly-trade-want-cash"
-                max={Math.max(tradeReceiver === null ? 0 : tradeReceiver.cash, 0)}
-                min={0}
-                onChange={(event) =>
-                  onTradeChange({
-                    ...trade,
-                    wantCash: clampedCash(
-                      event.target.value,
-                      tradeReceiver === null ? 0 : tradeReceiver.cash,
-                    ),
-                  })
-                }
-                type="number"
-                value={trade.wantCash}
-              />
-            </>
-          )}
-          <MonopolyBoard
-            centre="print"
-            match={match}
-            onFocus={onSelect}
-            onSelect={onSelect}
-            selected={selected}
-          />
-        </div>
-      </div>
+      <MonopolyBoard
+        centre="print"
+        match={match}
+        onFocus={onSelect}
+        onSelect={onSelect}
+        selected={selected}
+      />
     )
 
-  return (
-    <section className="monopoly-panel" aria-label="Mesa de Monopoly">
+  const chrome = (
+    <>
       {view.finished && !view.ended_by_abandon && view.winner && (
         <p className="monopoly-winner" role="status">
           {winnerLine(view, match)}
@@ -1523,11 +1449,11 @@ export function MonopolyPanelLayout({
         'tablero',
         spectating ? (
           <div className="monopoly-tablero-with-rolls">
-            {tablero}
+            {mirrorBoard}
             <RollHistory match={match} scroll={rollsScroll} view={view} />
           </div>
         ) : (
-          tablero
+          mirrorBoard
         ),
       )}
 
@@ -1624,6 +1550,85 @@ export function MonopolyPanelLayout({
       )}
 
       {cardDialog(view, busy, onAction)}
+    </>
+  )
+
+  if (boardScene === undefined) {
+    return (
+      <section className="monopoly-panel" aria-label="Mesa de Monopoly">
+        {chrome}
+      </section>
+    )
+  }
+
+  return (
+    <section className="monopoly-panel" aria-label="Mesa de Monopoly">
+      <div className="monopoly-scene">
+        {boardScene}
+        {sceneRotation !== undefined && (
+          <div className="monopoly-scene-turns" role="group" aria-label="Giro del tablero">
+            <button
+              aria-label="Girar el tablero a la izquierda"
+              className="monopoly-viewport-button"
+              onClick={() => sceneRotation.onRotate(-1)}
+              type="button"
+            >
+              ↺
+            </button>
+            <button
+              aria-label="Girar el tablero a la derecha"
+              className="monopoly-viewport-button"
+              onClick={() => sceneRotation.onRotate(1)}
+              type="button"
+            >
+              ↻
+            </button>
+          </div>
+        )}
+        {/* S2/S3 of monopoly-full-3d: the canvas is the only visible view. All
+            the chrome lives clipped inside the mirror, so keyboard and screen
+            reader keep working exactly as before. */}
+        <div className="monopoly-table-mirror">
+          {own !== null && canPropose && (
+            <>
+              {/* S3: the numeric trade fields live in the mirror. The canvas
+                  paints the draft's value; these inputs take the typing, the
+                  focus and the IME. */}
+              <input
+                className="monopoly-trade-cash monopoly-trade-give-cash"
+                disabled={busy}
+                id="monopoly-trade-give-cash"
+                max={Math.max(own.cash, 0)}
+                min={0}
+                onChange={(event) =>
+                  onTradeChange({ ...trade, giveCash: clampedCash(event.target.value, own.cash) })
+                }
+                type="number"
+                value={trade.giveCash}
+              />
+              <input
+                className="monopoly-trade-cash monopoly-trade-want-cash"
+                disabled={busy}
+                id="monopoly-trade-want-cash"
+                max={Math.max(tradeReceiver === null ? 0 : tradeReceiver.cash, 0)}
+                min={0}
+                onChange={(event) =>
+                  onTradeChange({
+                    ...trade,
+                    wantCash: clampedCash(
+                      event.target.value,
+                      tradeReceiver === null ? 0 : tradeReceiver.cash,
+                    ),
+                  })
+                }
+                type="number"
+                value={trade.wantCash}
+              />
+            </>
+          )}
+          {chrome}
+        </div>
+      </div>
     </section>
   )
 }

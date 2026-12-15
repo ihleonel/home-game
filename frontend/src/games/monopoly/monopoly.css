@@ -1656,19 +1656,6 @@
   min-width: 0;
 }
 
-/* X8: the middle of the rendered board prints the game's name and the deck
-   counts on its own surface, so nothing floats over it any more. What still
-   needs HTML -- the turn, the throw, the drawn card, the auction and the tapped
-   space -- is a thin strip **under** the board, in flow: over the board it
-   crossed the near cells and neither read. No card chrome and no backdrop,
-   because below the board the panel's own paper is the background. */
-.monopoly-scene-strip {
-  display: flex;
-  justify-content: center;
-  max-height: 30vh;
-  overflow: auto;
-}
-
 .monopoly-centre-strip {
   display: flex;
   flex-wrap: wrap;
@@ -1933,13 +1920,6 @@
     justify-self: end;
   }
 
-  /* X8: the strip is already in flow under the board; on a phone it takes the
-     grid's third row, where the card used to sit. */
-  .monopoly-scene-strip {
-    grid-row: 3;
-    grid-column: 1 / -1;
-    max-height: none;
-  }
 
   .monopoly-centre-strip {
     max-width: 100%;

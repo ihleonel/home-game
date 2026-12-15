@@ -1,4 +1,4 @@
-import { isValidElement } from 'react'
+import { Fragment, isValidElement } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
@@ -1678,16 +1678,20 @@ describe('the spectator roll history', () => {
     expect(elementsWithClass(spectatorView({ rolls: [] }), 'monopoly-throw')).toHaveLength(0)
   })
 
-  it('wraps the table and the history together, so the layout can place them', () => {
+  it('wraps the mirrored table and the history together, with the scene beside them', () => {
     const page = spectatorView()
-    const wrapper = elementsWithClass(page, 'monopoly-tablero-with-rolls', {
-      boardScene: <div className="scratch-scene" />,
-    })
+    const options = { boardScene: <div className="scratch-scene" /> }
+    const wrapper = elementsWithClass(page, 'monopoly-tablero-with-rolls', options)
 
     expect(wrapper).toHaveLength(1)
     const inside = hostElements(wrapper[0]).map((element) => classesOf(element))
-    expect(inside.some((classes) => classes.includes('scratch-scene'))).toBe(true)
+    expect(inside.some((classes) => classes.includes('monopoly-board'))).toBe(true)
     expect(inside.some((classes) => classes.includes('monopoly-rolls'))).toBe(true)
+
+    const scene = elementsWithClass(page, 'monopoly-scene', options)
+    expect(
+      hostElements(scene[0]).some((element) => classesOf(element).includes('scratch-scene')),
+    ).toBe(true)
   })
 
   it('draws no history for a player, who has a seat of their own', () => {
@@ -1962,5 +1966,70 @@ describe('the trade cash fields in the accessible mirror', () => {
     expect(mirrored.some((element) => classesOf(element).includes('monopoly-trade-give-cash'))).toBe(
       false,
     )
+  })
+})
+
+function directChildren(node: ReactNode): ReactElement[] {
+  if (Array.isArray(node)) return node.flatMap((child) => directChildren(child))
+  if (!isValidElement(node)) return []
+  if (node.type === Fragment) {
+    return directChildren((node.props as { children?: ReactNode }).children)
+  }
+  return [node]
+}
+
+describe('the monopoly 3d table, chrome moved into the mirror', () => {
+  const propose: MonopolyAction = { name: 'propose', prompt: 'Proponé', options: [], freeform: true }
+  const accept: MonopolyAction = {
+    name: 'confirm_card',
+    prompt: 'Aceptá la carta.',
+    options: [],
+    freeform: false,
+  }
+
+  it('keeps only the scene, the turns and the mirror in the scene container', () => {
+    const rawView = view()
+    const tree = MonopolyPanelLayout(
+      layoutProps(rawView, {
+        boardScene: <span data-testid="scene">escena</span>,
+        sceneRotation: { angle: 0, onRotate: () => {} },
+      }),
+    )
+    const scene = hostElements(tree).find((element) => classesOf(element).includes('monopoly-scene'))
+    const children = directChildren((scene?.props as { children?: ReactNode }).children)
+    const classes = children.map((element) => classesOf(element).join(' ') || element.type)
+
+    expect(classes).toEqual(['span', 'monopoly-scene-turns', 'monopoly-table-mirror'])
+  })
+
+  it('moves the tabs, the panes, the actions, the trade and the dialog inside the mirror', () => {
+    const rawView = view({
+      pending: { kind: 'card', deck: 'chance', id: '13', title: 'Multa por exceso de velocidad: $15.' },
+      actions: [
+        propose,
+        accept,
+        { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+      ],
+    })
+    const tree = MonopolyPanelLayout(
+      layoutProps(rawView, { boardScene: <span data-testid="scene">escena</span> }),
+    )
+    const mirror = hostElements(tree).find((element) =>
+      classesOf(element).includes('monopoly-table-mirror'),
+    )
+    const inside = hostElements((mirror?.props as { children?: ReactNode }).children)
+    const classes = inside.flatMap((element) => classesOf(element))
+
+    for (const wanted of [
+      'monopoly-tabs',
+      'monopoly-pane-tablero',
+      'monopoly-pane-cartera',
+      'monopoly-pane-mesa',
+      'monopoly-persistent',
+      'monopoly-trade',
+      'monopoly-modal',
+    ]) {
+      expect([wanted, classes.includes(wanted)]).toEqual([wanted, true])
+    }
   })
 })
