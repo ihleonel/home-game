@@ -306,9 +306,10 @@ export function buildHud(input: HudGameInput): HudScreen {
   }
 
   const commands = offeredCommands(view, busy)
-  const primary =
-    commands.find((command) => command.id === 'roll') ??
-    commands.find((command) => !command.id.includes(':'))
+  // The circular button is the roll and nothing else: every other offered
+  // action (a purchase, a payment, a build...) gets its own side button, so the
+  // dice never turns into "Comprá".
+  const primary = commands.find((command) => command.id === 'roll')
   const rest = commands.filter((command) => command !== primary)
 
   const rollSize = 270 * s

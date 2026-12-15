@@ -138,6 +138,23 @@ describe('buildHud, the game screen', () => {
     expect(element(screen, 'build:1')?.text).toBe('Construí en Avenida Mediterráneo · $50')
   })
 
+  it('keeps the dice button for rolling and shows a purchase as its own button', () => {
+    const buy: MonopolyAction = { name: 'buy', prompt: 'Comprá', options: [], freeform: false }
+    const waiting = screenOf(matchWith({ actions: [buy] }))
+    const dice = element(waiting, 'noop')
+    const purchase = element(waiting, 'buy')
+
+    expect(dice).toMatchObject({ text: 'Esperá tu turno', enabled: false, circle: true })
+    expect(purchase).toMatchObject({ kind: 'button', text: 'Comprá', enabled: true })
+    expect(purchase?.circle).toBeUndefined()
+
+    const withRoll = screenOf(matchWith({
+      actions: [{ name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false }, buy],
+    }))
+    expect(element(withRoll, 'roll')).toMatchObject({ circle: true, text: 'Tirá los dados' })
+    expect(element(withRoll, 'buy')).toMatchObject({ kind: 'button', text: 'Comprá', enabled: true })
+  })
+
   it('disables the primary button while nothing can be rolled', () => {
     const primary = element(screenOf(matchWith()), 'noop')
 
