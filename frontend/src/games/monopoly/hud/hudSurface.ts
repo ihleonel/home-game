@@ -54,6 +54,8 @@ export type HudElement = {
   lines?: string[]
   /** How far down the piece is nudged while pressed (S6 animation). */
   pressOffset?: number
+  /** Painted as a circle (avatar chip, round primary button, round badge). */
+  circle?: boolean
 }
 
 /** Everything the HUD shows in one state of the screen. */

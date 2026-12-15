@@ -91,7 +91,8 @@ export function buildHud(input: HudGameInput): HudScreen {
   elements.push({
     id: 'hud:seat',
     kind: 'badge',
-    rect: { x: pad + 20 * s, y: pad + 20 * s, width: 120 * s, height: 100 * s },
+    circle: true,
+    rect: { x: pad + 16 * s, y: pad + 15 * s, width: 110 * s, height: 110 * s },
     text: ownerName === null ? 'ESP' : initialOf(ownerName),
     label: ownerName ?? 'Espectador',
     fill: tone,
@@ -101,13 +102,43 @@ export function buildHud(input: HudGameInput): HudScreen {
     elements.push({
       id: 'hud:cash',
       kind: 'bar',
-      rect: { x: pad + 160 * s, y: pad + 28 * s, width: 560 * s, height: 84 * s },
+      rect: { x: pad + 150 * s, y: pad + 28 * s, width: 560 * s, height: 84 * s },
       text: formatMoney(input.cash ?? own.cash),
       role: 'value',
       fill: HUD_PALETTE.red,
       icon: 'coin',
     })
   }
+  // The two real shortcuts the game has, where the reference puts its shop and
+  // missions buttons: the wallet and the table views.
+  const quickWidth = 100 * s
+  const quickGap = 12 * s
+  const quickY = pad + 15 * s
+  const quickRight = pad + 110 * s
+  elements.push(
+    {
+      id: 'hud:open-cartera',
+      kind: 'button',
+      rect: { x: frame.width - quickRight - 2 * quickWidth - quickGap, y: quickY, width: quickWidth, height: 110 * s },
+      text: 'Cartera',
+      role: 'label',
+      fill: HUD_PALETTE.paper,
+      icon: 'wallet',
+      label: 'Cartera',
+      enabled: true,
+    },
+    {
+      id: 'hud:open-mesa',
+      kind: 'button',
+      rect: { x: frame.width - quickRight - quickWidth, y: quickY, width: quickWidth, height: 110 * s },
+      text: 'Mesa',
+      role: 'label',
+      fill: HUD_PALETTE.paper,
+      icon: 'table',
+      label: 'Mesa',
+      enabled: true,
+    },
+  )
   if (input.popup !== undefined) {
     elements.push({
       id: 'hud:popup',
@@ -131,7 +162,7 @@ export function buildHud(input: HudGameInput): HudScreen {
       kind: 'bubble',
       rect: { x: 120 * s, y: pad + 164 * s, width: frame.width - 240 * s, height: 150 * s },
       text: turnText,
-      role: 'body',
+      role: 'title',
       fill: HUD_PALETTE.panel,
     })
   }
@@ -162,10 +193,14 @@ export function buildHud(input: HudGameInput): HudScreen {
   const rest = commands.filter((command) => command !== primary)
 
   const tabsY = frame.height - pad - 150 * s
-  const rollWidth = 360 * s
-  const rollHeight = 200 * s
-  const rollY = tabsY - 16 * s - rollHeight
-  const primaryRect = { x: (frame.width - rollWidth) / 2, y: rollY, width: rollWidth, height: rollHeight }
+  const rollSize = 270 * s
+  const rollY = tabsY - 16 * s - rollSize
+  const primaryRect = {
+    x: (frame.width - rollSize) / 2,
+    y: rollY,
+    width: rollSize,
+    height: rollSize,
+  }
   if (pane === 'tablero') {
     elements.push(
       primary === undefined
@@ -174,44 +209,59 @@ export function buildHud(input: HudGameInput): HudScreen {
             kind: 'button',
             rect: primaryRect,
             text: 'Esperá tu turno',
-            role: 'body',
+            role: 'title',
             fill: HUD_PALETTE.gold,
             enabled: false,
             icon: 'dice',
+            circle: true,
           }
         : {
             id: primary.id,
             kind: 'button',
             rect: primaryRect,
             text: primary.label,
-            role: 'body',
+            role: 'title',
             fill: HUD_PALETTE.gold,
             enabled: primary.enabled,
             icon: 'dice',
+            circle: true,
           },
     )
+    elements.push({
+      id: 'hud:roll-badge',
+      kind: 'badge',
+      circle: true,
+      rect: {
+        x: primaryRect.x + rollSize * 0.72,
+        y: primaryRect.y - 12 * s,
+        width: 64 * s,
+        height: 64 * s,
+      },
+      text: 'x1',
+      role: 'body',
+      fill: HUD_PALETTE.orange,
+    })
   }
 
   const slots: (Command | { id: string; label: string; enabled: boolean })[] =
-    rest.length > 3 ? [...rest.slice(0, 3), { id: 'hud:more', label: '…', enabled: false }] : rest
+    rest.length > 2 ? [rest[0], { id: 'hud:more', label: '…', enabled: false }] : rest
   if (pane === 'tablero' && slots.length > 0) {
-    const slotWidth = 240 * s
-    const gap = 16 * s
-    const total = slots.length * slotWidth + (slots.length - 1) * gap
-    const startX = (frame.width - total) / 2
+    const slotWidth = 220 * s
+    const sideY = tabsY - 16 * s - 160 * s
     slots.forEach((slot, index) => {
+      const left = index === 0
       elements.push({
         id: slot.id,
         kind: 'button',
         rect: {
-          x: startX + index * (slotWidth + gap),
-          y: rollY - 126 * s,
+          x: left ? 48 * s : frame.width - 48 * s - slotWidth,
+          y: sideY,
           width: slotWidth,
-          height: 110 * s,
+          height: 160 * s,
         },
         text: slot.label,
-        role: 'body',
-        fill: HUD_PALETTE.paper,
+        role: 'button',
+        fill: left ? HUD_PALETTE.green : HUD_PALETTE.blue,
         enabled: slot.enabled,
       })
     })
@@ -269,6 +319,8 @@ export function pressedHud(screen: HudScreen, point: { x: number; y: number }): 
   const element = hudAt(screen, point)
   if (element === null || element.enabled === false) return null
   const id = element.id
+  if (id === 'hud:open-cartera') return { kind: 'pane', pane: 'cartera' }
+  if (id === 'hud:open-mesa') return { kind: 'pane', pane: 'mesa' }
   if (id.startsWith('tab:')) {
     const pane = PANES.find((candidate) => `tab:${candidate.key}` === id)?.key
     return pane === undefined ? null : { kind: 'pane', pane }

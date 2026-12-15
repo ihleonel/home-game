@@ -75,6 +75,22 @@
   border: none;
   border-radius: 0;
   background: transparent;
+  margin: 0;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+.monopoly-panel-scene .monopoly-scene {
+  height: 100%;
+  gap: 0;
+}
+
+.monopoly-panel-scene .monopoly-table3d {
+  aspect-ratio: auto;
+  width: 100%;
+  height: 100%;
+  max-height: none;
 }
 
 /* The viewer's own colour, pinned so no view change takes it away.

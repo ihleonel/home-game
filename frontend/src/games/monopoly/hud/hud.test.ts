@@ -98,7 +98,7 @@ describe('buildHud, the game screen', () => {
     const screen = screenOf(matchWith())
 
     expect(element(screen, 'hud:top')?.kind).toBe('panel')
-    expect(element(screen, 'hud:seat')).toMatchObject({ text: 'A', label: 'Ana' })
+    expect(element(screen, 'hud:seat')).toMatchObject({ text: 'A', label: 'Ana', circle: true })
     expect(element(screen, 'hud:cash')).toMatchObject({
       text: '$1.500',
       icon: 'coin',
@@ -163,7 +163,37 @@ describe('buildHud, the game screen', () => {
     expect(element(screen, 'tab-badge:cartera')).toMatchObject({ text: '1', kind: 'badge' })
   })
 
-  it('cuts the secondary actions at four with an ellipsis entry', () => {
+  it('flanks the circular primary with the secondary actions and hangs an x1 badge', () => {
+    const actions: MonopolyAction[] = [
+      { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+      { name: 'build', prompt: 'Construí', options: ['1'], freeform: false },
+      { name: 'sell', prompt: 'Vendé', options: ['1'], freeform: false },
+    ]
+    const screen = screenOf(matchWith({ actions }))
+    const primary = element(screen, 'roll')
+
+    expect(primary?.circle).toBe(true)
+    expect(primary?.rect.width).toBe(primary?.rect.height)
+    expect(element(screen, 'hud:roll-badge')).toMatchObject({ text: 'x1', circle: true })
+    expect(element(screen, 'build:1')?.fill).toBe(HUD_PALETTE.green)
+    expect(element(screen, 'sell:1')?.fill).toBe(HUD_PALETTE.blue)
+  })
+
+  it('puts the wallet and table shortcuts in the top bar', () => {
+    const screen = screenOf(matchWith())
+    const centre = (id: string) => {
+      const rect = element(screen, id)?.rect
+      if (rect === undefined) throw new Error(`missing ${id}`)
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+    }
+
+    expect(element(screen, 'hud:open-cartera')?.icon).toBe('wallet')
+    expect(element(screen, 'hud:open-mesa')?.icon).toBe('table')
+    expect(pressedHud(screen, centre('hud:open-cartera'))).toEqual({ kind: 'pane', pane: 'cartera' })
+    expect(pressedHud(screen, centre('hud:open-mesa'))).toEqual({ kind: 'pane', pane: 'mesa' })
+  })
+
+  it('cuts the secondary actions at two with an ellipsis entry', () => {
     const actions: MonopolyAction[] = [
       { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
       { name: 'pay_income_tax', prompt: 'Elegí impuesto', options: ['a', 'b', 'c', 'd'], freeform: false },
@@ -173,8 +203,8 @@ describe('buildHud, the game screen', () => {
       (entry) => entry.id.startsWith('pay_income_tax:') || entry.id === 'hud:more',
     )
 
-    expect(secondary).toHaveLength(4)
-    expect(secondary[3]).toMatchObject({ id: 'hud:more', text: '…', enabled: false })
+    expect(secondary).toHaveLength(2)
+    expect(secondary[1]).toMatchObject({ id: 'hud:more', text: '…', enabled: false })
   })
 
   it('greys the action buttons while busy but keeps the tabs pressable', () => {
@@ -215,8 +245,8 @@ describe('buildHud, the game screen', () => {
     ]
     const screen = screenOf(matchWith({ actions }))
 
-    expect(element(screen, 'hud:turn')?.role).toBe('body')
-    expect(element(screen, 'roll')?.role).toBe('body')
+    expect(element(screen, 'hud:turn')?.role).toBe('title')
+    expect(element(screen, 'roll')?.role).toBe('title')
   })
 
   it('prints the open section overlay from the console model and steps the board HUD aside', () => {

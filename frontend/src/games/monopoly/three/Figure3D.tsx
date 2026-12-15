@@ -43,7 +43,7 @@ import { TOKEN_HALO, contactShadowTexture, tokenTexture } from './figureTexture'
 import { usePrefersReducedMotion } from './useReducedMotion'
 
 /** The side of the chip, in cells: half a space, so two chips on one cell clear each other. */
-const TOKEN_SIZE = 0.5
+const TOKEN_SIZE = 0.62
 
 /**
  * The side of the sprite, in cells.

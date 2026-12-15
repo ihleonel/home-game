@@ -198,8 +198,12 @@ export function paintElement(
   const rect = { ...element.rect, y: element.rect.y + (element.pressOffset ?? 0) }
   const disabled = element.enabled === false
   const fill = disabled ? DISABLED_FILL : (element.fill ?? HUD_PALETTE.panel)
-  const radius =
-    element.kind === 'badge' || element.kind === 'bar' ? HUD_SHAPE.radiusSmall : HUD_SHAPE.radius
+  const round = element.circle === true
+  const radius = round
+    ? Math.min(rect.width, rect.height) / 2
+    : element.kind === 'badge' || element.kind === 'bar'
+      ? HUD_SHAPE.radiusSmall
+      : HUD_SHAPE.radius
   const shadow = HUD_SHAPE.shadow
   ctx.shadowColor = shadow.colour
   ctx.shadowBlur = shadow.blur
@@ -210,32 +214,89 @@ export function paintElement(
   ctx.shadowColor = 'transparent'
   ctx.shadowBlur = 0
   ctx.shadowOffsetY = 0
-  ctx.lineWidth = HUD_SHAPE.outline
+  const glossy = element.kind === 'button' && !disabled
+  if (glossy) {
+    // Volume: a light crown on top and a darker foot below, before the outline.
+    if (round) {
+      ctx.beginPath()
+      ctx.arc(
+        rect.x + rect.width / 2,
+        rect.y + rect.height * 0.34,
+        rect.width * 0.29,
+        0,
+        Math.PI * 2,
+      )
+      ctx.fillStyle = HUD_PALETTE.highlight
+      ctx.fill()
+    } else {
+      const crown = {
+        x: rect.x + rect.width * 0.08,
+        y: rect.y + rect.height * 0.08,
+        width: rect.width * 0.84,
+        height: rect.height * 0.4,
+      }
+      roundedPath(ctx, crown, Math.min(radius * 0.9, crown.height / 2))
+      ctx.fillStyle = HUD_PALETTE.highlight
+      ctx.fill()
+      const foot = {
+        x: rect.x + rect.width * 0.1,
+        y: rect.y + rect.height * 0.75,
+        width: rect.width * 0.8,
+        height: rect.height * 0.16,
+      }
+      roundedPath(ctx, foot, Math.min(radius * 0.5, foot.height / 2))
+      ctx.fillStyle = HUD_PALETTE.shade
+      ctx.fill()
+    }
+    roundedPath(ctx, rect, radius)
+  }
+  ctx.lineWidth = HUD_SHAPE.outline * scale
   ctx.strokeStyle = HUD_PALETTE.ink
   ctx.stroke()
+  if (element.kind === 'bubble') {
+    const midX = rect.x + rect.width / 2
+    const span = rect.height * 0.12
+    const depth = rect.height * 0.16
+    ctx.beginPath()
+    ctx.moveTo(midX - span, rect.y + rect.height - 1)
+    ctx.lineTo(midX + span, rect.y + rect.height - 1)
+    ctx.lineTo(midX, rect.y + rect.height + depth)
+    ctx.closePath()
+    ctx.fillStyle = fill
+    ctx.fill()
+    ctx.strokeStyle = HUD_PALETTE.ink
+    ctx.lineWidth = HUD_SHAPE.outline * scale
+    ctx.stroke()
+  }
   if (element.active === true) {
     ctx.fillStyle = HUD_PALETTE.red
     ctx.fillRect(rect.x + rect.width * 0.25, rect.y + rect.height - 6, rect.width * 0.5, 6)
   }
   const withIcon = element.icon !== undefined
+  const barWithIcon = element.kind === 'bar' && withIcon && element.text !== undefined
   if (element.text !== undefined) {
     const role = element.role ?? KIND_ROLE[element.kind]
     paintHudText(
       ctx,
       element.text,
       role,
-      { x: rect.x + rect.width / 2, y: rect.y + rect.height * (withIcon ? 0.68 : 0.5) },
+      {
+        x: rect.x + rect.width * (barWithIcon ? 0.57 : 0.5),
+        y: rect.y + rect.height * (withIcon && !barWithIcon ? 0.68 : 0.5),
+      },
       rect.width - 28,
       scale,
     )
   }
   if (element.icon !== undefined) {
-    const size = Math.min(rect.width, rect.height) * (element.text === undefined ? 0.32 : 0.2)
+    const size =
+      Math.min(rect.width, rect.height) *
+      (barWithIcon ? 0.3 : element.text === undefined ? 0.32 : 0.2)
     const ink = disabled ? HUD_PALETTE.inkSoft : HUD_PALETTE.ink
     ICON_DRAWERS[element.icon](
       ctx,
-      rect.x + rect.width / 2,
-      rect.y + rect.height * (element.text === undefined ? 0.5 : 0.32),
+      rect.x + rect.width * (barWithIcon ? 0.14 : 0.5),
+      rect.y + rect.height * (barWithIcon || element.text === undefined ? 0.5 : 0.32),
       size,
       ink,
     )

@@ -16,10 +16,14 @@ export const HUD_PALETTE = {
   red: '#dc3124',
   orange: '#ff9f1c',
   gold: '#ffc93c',
-  green: '#2fbe48',
+  green: '#26a83c',
   blue: '#3d63e6',
   white: '#ffffff',
   shadow: 'rgba(0, 0, 0, 0.28)',
+  highlight: 'rgba(255, 255, 255, 0.35)',
+  shade: 'rgba(0, 0, 0, 0.16)',
+  goldLight: '#ffe28a',
+  goldDeep: '#e0a51c',
   disabled: '#b9ad9a',
 } as const
 
@@ -33,7 +37,7 @@ export const HUD_TEXT: Readonly<
   >
 > = {
   display: { size: 96, weight: 900, ink: HUD_PALETTE.gold, outline: 10, outlineInk: HUD_PALETTE.ink },
-  title: { size: 44, weight: 800, ink: HUD_PALETTE.white, outline: 6, outlineInk: HUD_PALETTE.ink },
+  title: { size: 44, weight: 800, ink: HUD_PALETTE.ink, outline: 0, outlineInk: HUD_PALETTE.ink },
   button: { size: 40, weight: 800, ink: HUD_PALETTE.white, outline: 6, outlineInk: HUD_PALETTE.ink },
   value: { size: 36, weight: 800, ink: HUD_PALETTE.white, outline: 5, outlineInk: HUD_PALETTE.ink },
   body: { size: 28, weight: 600, ink: HUD_PALETTE.ink, outline: 0, outlineInk: HUD_PALETTE.ink },

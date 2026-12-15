@@ -38,6 +38,9 @@ import { usePrefersReducedMotion } from './useReducedMotion'
  */
 const TUMBLE = 5.2
 
+/** The dice read bigger on screen than the physical size they bounce from. */
+const DICE_RENDER_SCALE = 1.35
+
 /** Where each die comes to rest, in the printed middle's own square. */
 const DIE_SPOTS: readonly { x: number; z: number }[] = [
   { x: -0.34, z: 1.55 },
@@ -83,7 +86,10 @@ export function Dice3D({ turn, roll }: { turn: string | null; roll: readonly num
       ),
     [],
   )
-  const geometry = useMemo(() => new BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE), [])
+  const geometry = useMemo(
+    () => new BoxGeometry(DIE_SIZE * DICE_RENDER_SCALE, DIE_SIZE * DICE_RENDER_SCALE, DIE_SIZE * DICE_RENDER_SCALE),
+    [],
+  )
   useEffect(
     () => () => {
       for (const material of materials) {
@@ -141,7 +147,7 @@ export function Dice3D({ turn, roll }: { turn: string | null; roll: readonly num
     scratch.axis.set(axis.x, axis.y, axis.z).normalize()
     scratch.tumble.setFromAxisAngle(scratch.axis, (1 - pose.spin) * TUMBLE)
     node.quaternion.copy(scratch.tumble).multiply(scratch.final)
-    node.position.y = DIE_SIZE / 2 + pose.lift
+    node.position.y = (DIE_SIZE * DICE_RENDER_SCALE) / 2 + pose.lift
   }
 
   useFrame(() => {

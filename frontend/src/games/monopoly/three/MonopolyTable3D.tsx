@@ -35,7 +35,12 @@ import { buildHudDialog, dialogPress } from '../hud/hudDialog'
 import { hudAt, hudFrame, hudPoint } from '../hud/hudSurface'
 import { hudTexture } from '../hud/hudTexture'
 import { CityScenery } from './Scenery3D'
+import { plaqueTexture } from './plaqueTexture'
 import { BOARD_TOP, SLAB_THICKNESS } from './consolePlace'
+
+/** How thick one printed tile stands above the slab, and the face pieces stand on. */
+const CELL_RISE = 0.045
+const CELL_TOP = BOARD_TOP + CELL_RISE
 import { GRID_SIZE, spaceSide } from '../grid'
 import type { MatchState } from '../../registry'
 import type { MonopolyDecks, MonopolyPlayer, MonopolyView } from '../view'
@@ -84,8 +89,8 @@ const CELL_PLANE = 0.97
 const TABLE_SIZE = GRID_SIZE * 40
 
 /** The height of a house and of a hotel, in cells, so they read from a seat. */
-const HOUSE_SIZE = { width: 0.17, height: 0.13, depth: 0.17 } as const
-const HOTEL_SIZE = { width: 0.3, height: 0.17, depth: 0.22 } as const
+const HOUSE_SIZE = { width: 0.23, height: 0.18, depth: 0.23 } as const
+const HOTEL_SIZE = { width: 0.38, height: 0.22, depth: 0.28 } as const
 
 /**
  * How fast the table settles into its new angle (W4).
@@ -763,25 +768,30 @@ function Cells({
       {BOARD.map((space) => {
         const centre = cellCenter(space.index)
         return (
-          <mesh
-            key={space.index}
-            onClick={(event: ThreeEvent<MouseEvent>) => {
-              event.stopPropagation()
-              onSelect(space.index)
-            }}
-            position={[centre.x, BOARD_TOP, centre.z]}
-            receiveShadow
-            rotation={[-Math.PI / 2, 0, 0]}
-          >
-            <planeGeometry args={[CELL_PLANE, CELL_PLANE]} />
-            <meshStandardMaterial
-              map={faces.get(space.index)}
-              roughness={0.86}
-              // A tapped cell is the one the detail layer is showing, so it is
-              // the one that may look pressed.
-              emissive={space.index === selected ? '#3a2f14' : '#000000'}
-            />
-          </mesh>
+          <group key={space.index}>
+            <mesh receiveShadow position={[centre.x, BOARD_TOP + CELL_RISE / 2, centre.z]}>
+              <boxGeometry args={[CELL_PLANE + 0.015, CELL_RISE, CELL_PLANE + 0.015]} />
+              <meshStandardMaterial color="#fff6e2" roughness={0.9} />
+            </mesh>
+            <mesh
+              onClick={(event: ThreeEvent<MouseEvent>) => {
+                event.stopPropagation()
+                onSelect(space.index)
+              }}
+              position={[centre.x, CELL_TOP, centre.z]}
+              receiveShadow
+              rotation={[-Math.PI / 2, 0, 0]}
+            >
+              <planeGeometry args={[CELL_PLANE, CELL_PLANE]} />
+              <meshStandardMaterial
+                map={faces.get(space.index)}
+                roughness={0.86}
+                // A tapped cell is the one the detail layer is showing, so it is
+                // the one that may look pressed.
+                emissive={space.index === selected ? '#3a2f14' : '#000000'}
+              />
+            </mesh>
+          </group>
         )
       })}
     </group>
@@ -793,7 +803,7 @@ function SelectedFrame({ index }: { index: number }) {
   const centre = cellCenter(index)
   const bar = CELL_PLANE / 2 + 0.015
   const thickness = 0.045
-  const height = BOARD_TOP + 0.004
+  const height = CELL_TOP + 0.004
   const bars: readonly [number, number, number, number][] = [
     [centre.x, centre.z - bar, CELL_PLANE + thickness * 2, thickness],
     [centre.x, centre.z + bar, CELL_PLANE + thickness * 2, thickness],
@@ -849,7 +859,7 @@ function placeToken(
 ): void {
   if (node === null || node === undefined) return
   const spot = tokenSpot(players, seat)
-  if (spot !== null) node.position.set(spot.x, BOARD_TOP, spot.z)
+  if (spot !== null) node.position.set(spot.x, CELL_TOP, spot.z)
 }
 
 /**
@@ -937,7 +947,7 @@ function Tokens({
       // destination: one frame at the destination would read as a jump.
       if (node !== undefined) {
         const centre = cellCenter(start)
-        node.position.set(centre.x, BOARD_TOP, centre.z)
+        node.position.set(centre.x, CELL_TOP, centre.z)
       }
     }
     if (walks.current.size > 0) invalidate()
@@ -954,7 +964,7 @@ function Tokens({
         const target = cellCenter(pose.to)
         node.position.set(
           origin.x + (target.x - origin.x) * pose.t,
-          BOARD_TOP + pose.lift,
+          CELL_TOP + pose.lift,
           origin.z + (target.z - origin.z) * pose.t,
         )
         // The table follows the piece itself, not the cell it is heading to: the
@@ -982,7 +992,7 @@ function Tokens({
         return (
           <group
             key={seat}
-            position={[spot?.x ?? 0, BOARD_TOP, spot?.z ?? 0]}
+            position={[spot?.x ?? 0, CELL_TOP, spot?.z ?? 0]}
             ref={(node: Group | null) => {
               if (node === null) groups.current.delete(seat)
               else groups.current.set(seat, node)
@@ -990,7 +1000,7 @@ function Tokens({
           >
             {seat === match.view.turn && (
               <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[0.42, 0.055, 12, 32]} />
+                <torusGeometry args={[0.5, 0.065, 12, 32]} />
                 <meshStandardMaterial
                   color={HUD_PALETTE.gold}
                   emissive={HUD_PALETTE.gold}
@@ -1001,7 +1011,7 @@ function Tokens({
             )}
             <Figure3D figure={figure} tone={tone} />
             {seat === match.view.you && (
-              <sprite position={[0, 0.98, 0]} scale={[1.05, 0.4, 1]}>
+              <sprite position={[0, 1.08, 0]} scale={[1.35, 0.5, 1]}>
                 <spriteMaterial depthWrite={false} map={badgeTexture('TU PIEZA')} transparent />
               </sprite>
             )}
@@ -1037,7 +1047,7 @@ function Buildings({ view }: { view: MonopolyView }) {
           const z = centre.z + (along === 'x' ? inwardZ : inward + spread)
           const size = isHotel ? HOTEL_SIZE : HOUSE_SIZE
           return (
-            <mesh castShadow key={`${key}:${position}`} position={[x, BOARD_TOP + size.height / 2, z]}>
+            <mesh castShadow key={`${key}:${position}`} position={[x, CELL_TOP + size.height / 2, z]}>
               <boxGeometry args={[size.width, size.height, size.depth]} />
               <meshStandardMaterial
                 color={buildingColour(spaceAt(index).group, isHotel)}
@@ -1104,6 +1114,18 @@ function DeckPile({
  * rather than one behind the other, which is what keeps the arrangement reading
  * the same after a quarter turn.
  */
+/** The red MONOPOLY plaque lying in the middle of the board (S5). */
+function BoardLogo() {
+  const plaque = useMemo(() => plaqueTexture(), [])
+  useEffect(() => () => plaque.dispose(), [plaque])
+  return (
+    <mesh position={[BOARD_CENTER.x, BOARD_TOP + 0.02, BOARD_CENTER.z]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[3.6, 0.84]} />
+      <meshStandardMaterial map={plaque} roughness={0.75} />
+    </mesh>
+  )
+}
+
 function BoardCentre({
   seat,
   decks,
@@ -1345,6 +1367,7 @@ export function MonopolyTable3D({
           <Buildings view={match.view} />
           <Tokens followPointRef={followPointRef} match={match} ownPointRef={ownPointRef} />
           {selected !== null && <SelectedFrame index={selected} />}
+          <BoardLogo />
           <BoardCentre
             decks={match.view.decks}
             roll={match.view.last_roll}

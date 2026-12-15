@@ -22,7 +22,7 @@ describe('hudTokens, the HUD paint kit', () => {
   it('keeps small text legible on the paper and large text on the bright fills', () => {
     expect(contrast(HUD_TEXT.body.ink, HUD_PALETTE.paper)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(HUD_TEXT.label.ink, HUD_PALETTE.paper)).toBeGreaterThanOrEqual(4.5)
-    for (const fill of [HUD_PALETTE.red, HUD_PALETTE.blue]) {
+    for (const fill of [HUD_PALETTE.red, HUD_PALETTE.blue, HUD_PALETTE.green]) {
       expect(contrast(HUD_TEXT.button.ink, fill)).toBeGreaterThanOrEqual(3)
     }
     expect(contrast(HUD_TEXT.display.ink, HUD_PALETTE.ink)).toBeGreaterThanOrEqual(4.5)
@@ -36,7 +36,7 @@ describe('hudTokens, the HUD paint kit', () => {
 
   it('gives every display role an outline and keeps the small roles clean', () => {
     expect(HUD_TEXT.display.outline).toBeGreaterThan(0)
-    expect(HUD_TEXT.title.outline).toBeGreaterThan(0)
+    expect(HUD_TEXT.title.outline).toBe(0)
     expect(HUD_TEXT.button.outline).toBeGreaterThan(0)
     expect(HUD_TEXT.value.outline).toBeGreaterThan(0)
     expect(HUD_TEXT.body.outline).toBe(0)

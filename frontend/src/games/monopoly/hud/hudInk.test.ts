@@ -109,6 +109,41 @@ describe('paintElement, one HUD piece', () => {
     }
   })
 
+  it('gives an enabled button its glossy crown and foot', () => {
+    const ctx = paint(ROLL)
+
+    expect(ctx.of('fill').some((call) => call.ink === HUD_PALETTE.highlight)).toBe(true)
+    expect(ctx.of('fill').some((call) => call.ink === HUD_PALETTE.shade)).toBe(true)
+  })
+
+  it('hangs a tail under a bubble', () => {
+    const ctx = paint({
+      id: 'turn',
+      kind: 'bubble',
+      rect: { x: 120, y: 188, width: 840, height: 150 },
+      text: '¡Tu turno!',
+      role: 'title',
+    })
+
+    expect(ctx.of('closePath').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('puts the coin at the left of a bar and the amount beside it', () => {
+    const ctx = paint({
+      id: 'cash',
+      kind: 'bar',
+      rect: { x: 184, y: 52, width: 560, height: 84 },
+      text: '$1.500',
+      role: 'value',
+      icon: 'coin',
+    })
+    const coin = ctx.of('arc').find((call) => Math.abs((call.args[4] ?? 0) - Math.PI * 2) < 1e-6)
+    const amount = ctx.of('fillText')[0]
+
+    expect(coin).toBeDefined()
+    expect(coin?.args[0]).toBeLessThan(amount.args[0])
+  })
+
   it('paints every element of the screen in the order the model lists them', () => {
     const ctx = new RecordingContext()
     paintHudScreen(ctx as unknown as CanvasRenderingContext2D, {
