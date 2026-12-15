@@ -480,28 +480,28 @@ describe('the camera of a printed section', () => {
   })
 
   it('aims at the centre of the section plate, mapped from the atlas', () => {
-    // MESA centre is texture (160, 208): with the plate 8 wide at [0, 7.4],
-    // that is x = -2.75 and z = 7.4 + (0.5 - 208 / 512) * 4 = 7.775.
+    // MESA centre is texture (160, 208): with the plate 8 wide at [5.5, 13.4],
+    // that is x = 2.75 and z = 13.4 + (0.5 - 208 / 512) * 4 = 13.775.
     const { target } = sectionCamera(0, 'mesa', 4 / 3, 0)
 
-    expect(target.x).toBeCloseTo(-2.75, 9)
+    expect(target.x).toBeCloseTo(2.75, 9)
     expect(target.y).toBeCloseTo(BOARD_TOP, 9)
-    expect(target.z).toBeCloseTo(7.775, 9)
+    expect(target.z).toBeCloseTo(13.775, 9)
   })
 
   it('aims each section at its own plate', () => {
     const mesa = sectionCamera(0, 'mesa', 4 / 3, 0).target
     const cartera = sectionCamera(0, 'cartera', 4 / 3, 0).target
 
-    expect(cartera.x).toBeCloseTo(-0.25, 9)
+    expect(cartera.x).toBeCloseTo(5.25, 9)
     expect(cartera.x).not.toBeCloseTo(mesa.x, 3)
   })
 
   it('carries the section with the turn of the board', () => {
     const quarter = sectionCamera(0, 'cartera', 4 / 3, Math.PI / 2).target
 
-    expect(quarter.x).toBeCloseTo(7.775, 9)
-    expect(quarter.z).toBeCloseTo(11.25, 9)
+    expect(quarter.x).toBeCloseTo(13.775, 9)
+    expect(quarter.z).toBeCloseTo(5.75, 9)
   })
 
   it('frames the whole section inside the frame at every aspect', () => {

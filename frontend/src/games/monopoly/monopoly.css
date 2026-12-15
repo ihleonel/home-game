@@ -68,6 +68,15 @@
   background: var(--monopoly-chrome);
 }
 
+/* With the rendered scene the canvas is the only visible view (S1, S2 of
+   monopoly-full-3d): the panel frame goes away and the canvas takes the box. */
+.monopoly-panel-scene {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
 /* The viewer's own colour, pinned so no view change takes it away.
 
    The players list is the board's colour key, but it lives in one view of

@@ -6,6 +6,8 @@
  * solves for cannot drift (S7 of ``monopoly-full-3d.md``).
  */
 
+import { GRID_SIZE } from '../grid'
+
 /** How thick the board is, which is what makes it read as an object. */
 export const SLAB_THICKNESS = 0.12
 
@@ -30,6 +32,6 @@ export const BOARD_TOP = SLAB_THICKNESS / 2 + BOARD_LIFT
  * placement.
  */
 export const CONSOLE_PLACE: { position: [number, number, number]; width: number } = {
-  position: [0, BOARD_TOP, 7.4],
+  position: [GRID_SIZE / 2, BOARD_TOP, GRID_SIZE + 2.4],
   width: 8,
 }

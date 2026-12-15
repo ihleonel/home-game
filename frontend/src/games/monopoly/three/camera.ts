@@ -344,7 +344,7 @@ const CONSOLE_HEIGHT = (CONSOLE_PLACE.width * CONSOLE_SIZE.height) / CONSOLE_SIZ
  * field of view hits its clamp, and close enough that the section fills the
  * frame instead of being a detail of the table (S5).
  */
-export const SECTION_DISTANCE = 5
+export const SECTION_DISTANCE = 6
 
 /**
  * A texture point of the console, in board coordinates on the plate's surface.

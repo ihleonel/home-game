@@ -1562,7 +1562,7 @@ export function MonopolyPanelLayout({
   }
 
   return (
-    <section className="monopoly-panel" aria-label="Mesa de Monopoly">
+    <section className="monopoly-panel monopoly-panel-scene" aria-label="Mesa de Monopoly">
       <div className="monopoly-scene">
         {boardScene}
         {sceneRotation !== undefined && (

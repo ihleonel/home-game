@@ -1134,9 +1134,9 @@ export function MonopolyTable3D({
               const command = pressedCommand(auctionModel, uv, AUCTION_SIZE)
               if (command !== null) onAction?.(command.name, command.value)
             }}
-            position={[BOARD_CENTER.x, BOARD_TOP + 3.4, BOARD_CENTER.z]}
+            position={[BOARD_CENTER.x, BOARD_TOP + 2.4, BOARD_CENTER.z]}
             size={AUCTION_SIZE}
-            width={6.5}
+            width={5.5}
           />
         )}
         {/* The drawn card dialog (T14): deck, title and the accept row. */}
@@ -1147,9 +1147,9 @@ export function MonopolyTable3D({
               const command = pressedCommand(cardModel, uv, CARD_SIZE)
               if (command !== null) onAction?.(command.name, command.value)
             }}
-            position={[BOARD_CENTER.x, BOARD_TOP + 4.6, BOARD_CENTER.z]}
+            position={[BOARD_CENTER.x, BOARD_TOP + 2.4, BOARD_CENTER.z]}
             size={CARD_SIZE}
-            width={6}
+            width={5.5}
           />
         )}
 
@@ -1180,7 +1180,7 @@ export function MonopolyTable3D({
             }}
             position={[BOARD_CENTER.x, BOARD_TOP + 2.4, BOARD_CENTER.z]}
             size={TRADE_SIZE}
-            width={7}
+            width={6}
           />
         )}
       </Canvas>

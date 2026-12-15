@@ -17,7 +17,7 @@ import { CanvasTexture } from 'three'
 import { CONSOLE_SIZE } from '../console'
 import type { ConsoleModel } from '../surface'
 import { toTexture } from './canvasTexture'
-import { paintSurface } from './consoleInk'
+import { PLATE_PAPER, paintSurface } from './consoleInk'
 
 /** Anisotropy the console shares with the cells, the chips and the dice. */
 const ANISOTROPY = 8
@@ -35,6 +35,10 @@ export function paintConsole(
   size: { width: number; height: number } = CONSOLE_SIZE,
 ): void {
   ctx.clearRect(0, 0, size.width, size.height)
+  // The console is one paper sheet: the gaps between plates are paper too, not
+  // transparent texels that the material would show as black.
+  ctx.fillStyle = PLATE_PAPER
+  ctx.fillRect(0, 0, size.width, size.height)
   for (const surface of model.surfaces) {
     paintSurface(ctx, surface)
   }

@@ -44,6 +44,7 @@ describe('paintConsole, the plates of one console', () => {
       .filter((call) => call.ink === PLATE_PAPER)
       .map((call) => call.args)
     expect(papers).toEqual([
+      [0, 0, CONSOLE_SIZE.width, CONSOLE_SIZE.height],
       [READOUT_RECT.x, READOUT_RECT.y, READOUT_RECT.width, READOUT_RECT.height],
       [DETAIL_RECT.x, DETAIL_RECT.y, DETAIL_RECT.width, DETAIL_RECT.height],
     ])
