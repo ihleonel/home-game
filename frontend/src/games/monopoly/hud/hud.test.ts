@@ -200,12 +200,19 @@ describe('buildHud, the game screen', () => {
     expect(element(screen, 'roll')?.role).toBe('body')
   })
 
-  it('prints the open section overlay from the console model', () => {
-    const cartera = screenOf(matchWith(), 'cartera')
+  it('prints the open section overlay from the console model and steps the board HUD aside', () => {
+    const actions: MonopolyAction[] = [
+      { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+    ]
+    const cartera = screenOf(matchWith({ actions }), 'cartera')
     const overlay = element(cartera, 'hud:pane')
 
     expect(overlay?.lines?.[0]).toBe('Tu situación')
     expect(overlay?.lines).toContain('Capital: $1.500')
+    expect(overlay?.rect.y).toBe(180)
+    expect(element(cartera, 'hud:turn')).toBeUndefined()
+    expect(element(cartera, 'roll')).toBeUndefined()
+    expect(element(cartera, 'noop')).toBeUndefined()
     expect(element(screenOf(matchWith(), 'tablero'), 'hud:pane')).toBeUndefined()
   })
 })

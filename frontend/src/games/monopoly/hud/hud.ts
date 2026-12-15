@@ -116,30 +116,34 @@ export function buildHud(input: HudGameInput): HudScreen {
       enabled: true,
     })
   }
-  const turnText =
-    view.turn === null
-      ? 'Sin turno'
-      : view.turn === view.you
-        ? '¡Tu turno! · Tirá los dados'
-        : `Turno de ${seatName(match, view.turn)}`
-  elements.push({
-    id: 'hud:turn',
-    kind: 'bubble',
-    rect: { x: 120, y: 188, width: frame.width - 240, height: 150 },
-    text: turnText,
-    role: 'body',
-    fill: HUD_PALETTE.panel,
-  })
+  if (pane === 'tablero') {
+    const turnText =
+      view.turn === null
+        ? 'Sin turno'
+        : view.turn === view.you
+          ? '¡Tu turno! · Tirá los dados'
+          : `Turno de ${seatName(match, view.turn)}`
+    elements.push({
+      id: 'hud:turn',
+      kind: 'bubble',
+      rect: { x: 120, y: 188, width: frame.width - 240, height: 150 },
+      text: turnText,
+      role: 'body',
+      fill: HUD_PALETTE.panel,
+    })
+  }
 
   if (pane !== 'tablero') {
     const plate = buildConsole(match, null, pane, busy).surfaces.find(
       (surface) => surface.id === 'pane',
     )
     const lines = plate?.lines.map((line) => line.text) ?? []
+    // The overlay owns the middle of the screen: the bubble and the action
+    // buttons step aside so nothing covers the panel.
     elements.push({
       id: 'hud:pane',
       kind: 'panel',
-      rect: { x: 60, y: 360, width: frame.width - 120, height: 120 + lines.length * 48 },
+      rect: { x: 60, y: 180, width: frame.width - 120, height: 96 + lines.length * 48 + 12 },
       lines,
       fill: HUD_PALETTE.panel,
     })
@@ -154,33 +158,35 @@ export function buildHud(input: HudGameInput): HudScreen {
   const tabsY = frame.height - 24 - 150
   const rollY = tabsY - 16 - 200
   const primaryRect = { x: (frame.width - 360) / 2, y: rollY, width: 360, height: 200 }
-  if (primary === undefined) {
-    elements.push({
-      id: 'noop',
-      kind: 'button',
-      rect: primaryRect,
-      text: 'Esperá tu turno',
-      role: 'title',
-      fill: HUD_PALETTE.gold,
-      enabled: false,
-      icon: 'dice',
-    })
-  } else {
-    elements.push({
-      id: primary.id,
-      kind: 'button',
-      rect: primaryRect,
-      text: primary.label,
-      role: 'body',
-      fill: HUD_PALETTE.gold,
-      enabled: primary.enabled,
-      icon: 'dice',
-    })
+  if (pane === 'tablero') {
+    elements.push(
+      primary === undefined
+        ? {
+            id: 'noop',
+            kind: 'button',
+            rect: primaryRect,
+            text: 'Esperá tu turno',
+            role: 'title',
+            fill: HUD_PALETTE.gold,
+            enabled: false,
+            icon: 'dice',
+          }
+        : {
+            id: primary.id,
+            kind: 'button',
+            rect: primaryRect,
+            text: primary.label,
+            role: 'body',
+            fill: HUD_PALETTE.gold,
+            enabled: primary.enabled,
+            icon: 'dice',
+          },
+    )
   }
 
   const slots: (Command | { id: string; label: string; enabled: boolean })[] =
     rest.length > 3 ? [...rest.slice(0, 3), { id: 'hud:more', label: '…', enabled: false }] : rest
-  if (slots.length > 0) {
+  if (pane === 'tablero' && slots.length > 0) {
     const slotWidth = 240
     const gap = 16
     const total = slots.length * slotWidth + (slots.length - 1) * gap
