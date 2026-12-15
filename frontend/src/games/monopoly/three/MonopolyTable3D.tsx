@@ -412,15 +412,15 @@ function useDragToTurn({
  * thing the project's React rules forbid, and an aim that lives in an effect
  * cannot be asserted; the aim is a test instead.
  *
- * The camera object is keyed by seat and zoom, so a zoom step builds a fresh one
- * and its projection matrix is right by construction instead of by remembering
- * to update it.
+ * The camera object is keyed by the frame's aspect, so a resize builds a fresh
+ * one and its projection matrix is right by construction instead of by
+ * remembering to update it.
  */
 function SeatCamera({ children }: { children?: ReactNode }) {
   // The frame's own shape decides the field of view (W6): a square phone frame
-  // needs a wider one or the seat's corner falls off the bottom. The section
-  // decides what is framed: the board for its own tab, the console plate for
-  // the other two (S5), carried with the table's turn.
+  // needs a wider one or the board's corners fall off it. The frame is the
+  // fixed isometric one (S1 of ``monopoly-go-look.md``); the section overlays
+  // live in screen space, so the camera never changes with the open section.
   const size = useThree((state) => state.size)
   const aspect = size.height === 0 ? 4 / 3 : size.width / size.height
   // S1 of monopoly-go-look: the board reads from the fixed isometric frame;
@@ -1099,7 +1099,8 @@ function BoardCentre({
 /**
  * The 3D table for one seat.
  *
- * ``seat`` decides the corner the camera stands at; ``selected`` and ``onSelect``
+ * ``seat`` orients the automatic turn towards the player's piece -- the camera
+ * frame itself is fixed and isometric -- and ``selected`` and ``onSelect``
  * are the same selection the panel already owns, so tapping a cell here and
  * focusing one in the accessible mirror (S6) are one act.
  */
@@ -1124,7 +1125,7 @@ export function MonopolyTable3D({
   seat: number
   selected: number | null
   onSelect: (index: number) => void
-  /** The section on screen: the camera frames it and the tabs print it (S5). */
+  /** The section on screen: the HUD tabs mark it and the overlay prints it. */
   pane?: MonopolyPane
   /** Opens another section when its HUD tab is pressed. */
   onViewChange?: (next: MonopolyPane) => void
@@ -1145,8 +1146,8 @@ export function MonopolyTable3D({
    *
    * Not a count of quarters any more: a drag leaves the table at whatever angle
    * the hand stopped, so the angle travels as a real number and the keyboard's
-   * two buttons move it a quarter at a time. The camera stands at the seat's
-   * corner and does not move: what turns is the board on the table, the way a
+   * two buttons move it a quarter at a time. The camera is the fixed isometric
+   * frame and does not move: what turns is the board on the table, the way a
    * player turns a real board with their hands. The table, the overlays and the
    * accessible mirror are outside the turned group, so only the printed surface
    * and what stands on it move.
@@ -1225,7 +1226,7 @@ export function MonopolyTable3D({
       */}
       <Canvas
         dpr={[1, 2]}
-        frameloop="demand" 
+        frameloop="demand"
         gl={{ antialias: true }}
         shadows
       >

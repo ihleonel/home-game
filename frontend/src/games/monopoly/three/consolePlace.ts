@@ -1,11 +1,10 @@
 /**
- * Where the printed board and the console sit on the table, in plain numbers.
+ * Where the printed board sits on the table, in plain numbers.
  *
  * No ``three`` import: the scene, the camera arithmetic and the suite all read
- * the same placement, so the plate the scene draws and the frame the camera
- * solves for cannot drift (S7 of ``monopoly-full-3d.md``).
+ * the same placement, so the slab the scene draws and the camera arithmetic
+ * cannot drift (S7 of ``monopoly-full-3d.md``).
  */
-
 
 /** How thick the board is, which is what makes it read as an object. */
 export const SLAB_THICKNESS = 0.12
@@ -23,4 +22,3 @@ export const BOARD_LIFT = 0.002
 
 /** The face the printed board is glued to: the slab's top, plus that gap. */
 export const BOARD_TOP = SLAB_THICKNESS / 2 + BOARD_LIFT
-

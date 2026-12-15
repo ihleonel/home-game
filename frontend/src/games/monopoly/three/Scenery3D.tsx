@@ -64,7 +64,7 @@ export function CityScenery() {
           {tree.round ? (
             <mesh castShadow position={[0, 0.72, 0]}>
               <sphereGeometry args={[0.36, 12, 10]} />
-              <meshStandardMaterial color="#3bb54a" roughness={0.8} />
+              <meshStandardMaterial color="#2fbe48" roughness={0.8} />
             </mesh>
           ) : (
             <mesh castShadow position={[0, 0.8, 0]}>
