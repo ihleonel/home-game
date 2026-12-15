@@ -26,7 +26,7 @@ const KIND_ROLE: Record<HudElementKind, HudTextRole> = {
 }
 
 /** Trace a rounded rectangle as the current path, using only arc and line ops. */
-function roundedPath(ctx: CanvasRenderingContext2D, rect: HudRect, radius: number): void {
+export function roundedPath(ctx: CanvasRenderingContext2D, rect: HudRect, radius: number): void {
   const r = Math.min(radius, rect.width / 2, rect.height / 2)
   const { x, y, width, height } = rect
   ctx.beginPath()

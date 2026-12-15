@@ -22,7 +22,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { Object3D } from 'three'
 import type { Group } from 'three'
-import { BOARD } from '../board'
+import { RoundedBox } from '@react-three/drei'
+import { BOARD, spaceAt } from '../board'
+import { buildingColour } from '../scenery'
+import { HUD_PALETTE } from '../hud/hudTokens'
+import { badgeTexture } from './badgeTexture'
+import { CityScenery } from './Scenery3D'
 import { buildConsole } from '../console'
 import { Console3D } from './Console3D'
 import { BOARD_TOP, CONSOLE_PLACE, SLAB_THICKNESS } from './consolePlace'
@@ -496,7 +501,7 @@ function Table() {
       {/* Unlit and white, the same white as the background: a lit plane at a
           grazing angle turns grey towards its horizon, and that band is what the
           first attempt at a white surface actually drew. */}
-      <meshBasicMaterial color="#ffffff" />
+      <meshBasicMaterial color="#ddd2bd" />
     </mesh>
   )
 }
@@ -511,20 +516,26 @@ function Table() {
  */
 function BoardSlab() {
   return (
-    <mesh castShadow position={[BOARD_CENTER.x, 0, BOARD_CENTER.z]} receiveShadow>
-      <boxGeometry args={[GRID_SIZE + 0.16, SLAB_THICKNESS, GRID_SIZE + 0.16]} />
+    <RoundedBox
+      args={[GRID_SIZE + 0.16, SLAB_THICKNESS, GRID_SIZE + 0.16]}
+      castShadow
+      position={[BOARD_CENTER.x, 0, BOARD_CENTER.z]}
+      radius={0.05}
+      receiveShadow
+      smoothness={4}
+    >
       {/* The cells float ``BOARD_LIFT`` above this face (X4), and the polygon
           offset pushes the slab back by a depth-buffer step as well: a context
           whose depth buffer is only 16 bits -- WebGL's floor -- resolves 2 mm
           worse than that at this distance, and the cells must still win. */}
       <meshStandardMaterial
-        color="#9cb49c"
+        color="#7fae8b"
         polygonOffset
         polygonOffsetFactor={1}
         polygonOffsetUnits={1}
         roughness={0.88}
       />
-    </mesh>
+    </RoundedBox>
   )
 }
 
@@ -796,7 +807,23 @@ function Tokens({
               else groups.current.set(seat, node)
             }}
           >
+            {seat === match.view.turn && (
+              <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.42, 0.055, 12, 32]} />
+                <meshStandardMaterial
+                  color={HUD_PALETTE.gold}
+                  emissive={HUD_PALETTE.gold}
+                  emissiveIntensity={0.45}
+                  roughness={0.4}
+                />
+              </mesh>
+            )}
             <Figure3D figure={figure} tone={tone} />
+            {seat === match.view.you && (
+              <sprite position={[0, 0.98, 0]} scale={[1.05, 0.4, 1]}>
+                <spriteMaterial depthWrite={false} map={badgeTexture('TU PIEZA')} transparent />
+              </sprite>
+            )}
           </group>
         )
       })}
@@ -832,7 +859,7 @@ function Buildings({ view }: { view: MonopolyView }) {
             <mesh castShadow key={`${key}:${position}`} position={[x, BOARD_TOP + size.height / 2, z]}>
               <boxGeometry args={[size.width, size.height, size.depth]} />
               <meshStandardMaterial
-                color={isHotel ? '#c8102e' : '#1f9d55'}
+                color={buildingColour(spaceAt(index).group, isHotel)}
                 roughness={0.55}
                 metalness={0.05}
               />
@@ -1078,6 +1105,7 @@ export function MonopolyTable3D({
         <directionalLight intensity={0.28} position={[BOARD_CENTER.x - 8, 9, BOARD_CENTER.z - 7]} />
 
         <Table />
+        <CityScenery />
         {/* V3, X3: the printed surface and everything standing on it, turned
             around the board's own centre. The pivot is the two nested groups: a
             rotation in three.js turns around the group's origin, so the outer one
