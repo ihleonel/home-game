@@ -27,7 +27,9 @@ import { BOARD, spaceAt } from '../board'
 import { buildingColour } from '../scenery'
 import { HUD_PALETTE } from '../hud/hudTokens'
 import { badgeTexture } from './badgeTexture'
+import { formatMoney } from '../display'
 import { buildHud, pressedHud } from '../hud/hud'
+import { bounceCurve, popupRise } from '../hud/hudMotion'
 import type { HudPress } from '../hud/hud'
 import { buildHudDialog, dialogPress } from '../hud/hudDialog'
 import { hudAt, hudFrame } from '../hud/hudSurface'
@@ -476,19 +478,71 @@ function HudOverlay({
 }) {
   const size = useThree((state) => state.size)
   const camera = useThree((state) => state.camera) as ThreePerspectiveCamera
+  const invalidate = useThree((state) => state.invalidate)
+  const reduced = usePrefersReducedMotion()
   const aspect = size.height === 0 ? 9 / 16 : size.width / size.height
   const frame = useMemo(() => hudFrame(aspect), [aspect])
+  const [press, setPress] = useState<{ id: string; start: number } | null>(null)
+  const [popup, setPopup] = useState<{ text: string; start: number } | null>(null)
+  const [pressOffset, setPressOffset] = useState(0)
+  const [rise, setRise] = useState(0)
+  const lastCash = useRef<number | undefined>(cash)
+
+  useEffect(() => {
+    const previous = lastCash.current
+    lastCash.current = cash
+    if (reduced || cash === undefined || previous === undefined || cash === previous) return
+    const delta = cash - previous
+    setPopup({
+      text: `${delta > 0 ? '+' : '−'}${formatMoney(Math.abs(delta))}`,
+      start: performance.now(),
+    })
+  }, [cash, reduced])
+
+  useFrame(() => {
+    const now = performance.now()
+    let active = false
+    if (press !== null) {
+      const elapsed = now - press.start
+      if (elapsed >= 160) {
+        setPress(null)
+        setPressOffset(0)
+      } else {
+        setPressOffset(reduced ? 0 : bounceCurve(elapsed, 160) * 6)
+        active = true
+      }
+    }
+    if (popup !== null) {
+      const elapsed = now - popup.start
+      if (elapsed >= 700) {
+        setPopup(null)
+        setRise(1)
+      } else {
+        setRise(reduced ? 1 : popupRise(elapsed, 700))
+        active = true
+      }
+    }
+    if (active) invalidate()
+  })
+
+  const popupState = popup === null ? undefined : { text: popup.text, rise }
   const base = useMemo(
-    () => buildHud({ match, pane, busy, cash, frame }),
-    [match, pane, busy, cash, frame],
+    () => buildHud({ match, pane, busy, cash, frame, popup: popupState }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [match, pane, busy, cash, frame, popupState?.text, popupState?.rise],
   )
   const dialog = useMemo(
     () => buildHudDialog({ match, trade, tradeOpen, busy, frame }),
     [match, trade, tradeOpen, busy, frame],
   )
+  const pressId = press?.id
   const screen = useMemo(
-    () => ({ elements: [...base.elements, ...(dialog?.elements ?? [])] }),
-    [base, dialog],
+    () => ({
+      elements: [...base.elements, ...(dialog?.elements ?? [])].map((entry) =>
+        pressId !== undefined && entry.id === pressId ? { ...entry, pressOffset } : entry,
+      ),
+    }),
+    [base, dialog, pressId, pressOffset],
   )
   const key = useMemo(() => JSON.stringify(screen), [screen])
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -505,6 +559,7 @@ function HudOverlay({
           const actionId = dialogPress(dialog, point)
           if (actionId !== null) {
             event.stopPropagation()
+            if (!reduced) setPress({ id: actionId, start: performance.now() })
             onDialogAction(actionId)
             return
           }
@@ -517,6 +572,8 @@ function HudOverlay({
         const press = pressedHud(base, point)
         if (press === null) return
         event.stopPropagation()
+        const hitId = hudAt(base, point)?.id
+        if (!reduced && hitId !== undefined) setPress({ id: hitId, start: performance.now() })
         onPress(press)
       }}
       position={[0, 0, -1]}

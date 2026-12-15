@@ -28,6 +28,12 @@ describe('hudTokens, the HUD paint kit', () => {
     expect(contrast(HUD_TEXT.display.ink, HUD_PALETTE.ink)).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('keeps every HUD ink legible on the fills the screen uses', () => {
+    expect(contrast(HUD_TEXT.body.ink, HUD_PALETTE.panel)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(HUD_TEXT.body.ink, HUD_PALETTE.gold)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(HUD_TEXT.value.ink, HUD_PALETTE.red)).toBeGreaterThanOrEqual(3)
+  })
+
   it('gives every display role an outline and keeps the small roles clean', () => {
     expect(HUD_TEXT.display.outline).toBeGreaterThan(0)
     expect(HUD_TEXT.title.outline).toBeGreaterThan(0)

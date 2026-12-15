@@ -73,6 +73,13 @@ describe('paintElement, one HUD piece', () => {
     expect(ctx.of('fill').length + ctx.of('stroke').length).toBeGreaterThan(0)
   })
 
+  it('nudges a pressed piece down by its press offset', () => {
+    const still = paint(ROLL).of('fillText')[0].args[1]
+    const pressed = paint({ ...ROLL, pressOffset: 6 }).of('fillText')[0].args[1]
+
+    expect(pressed).toBe(still + 6)
+  })
+
   it('paints every element of the screen in the order the model lists them', () => {
     const ctx = new RecordingContext()
     paintHudScreen(ctx as unknown as CanvasRenderingContext2D, {

@@ -170,6 +170,36 @@ describe('buildHud, the game screen', () => {
     expect(element(screen, 'tab:tablero')?.enabled).toBe(true)
   })
 
+  it('floats a cash popup that rises with the animation progress', () => {
+    const low = buildHud({
+      match: matchWith(),
+      pane: 'tablero',
+      busy: false,
+      popup: { text: '+$200', rise: 0 },
+    })
+    const high = buildHud({
+      match: matchWith(),
+      pane: 'tablero',
+      busy: false,
+      popup: { text: '+$200', rise: 1 },
+    })
+
+    expect(element(low, 'hud:popup')?.text).toBe('+$200')
+    expect((element(high, 'hud:popup')?.rect.y ?? 0)).toBeLessThan(
+      element(low, 'hud:popup')?.rect.y ?? 0,
+    )
+  })
+
+  it('paints the bubble and the primary button with the dark body ink', () => {
+    const actions: MonopolyAction[] = [
+      { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+    ]
+    const screen = screenOf(matchWith({ actions }))
+
+    expect(element(screen, 'hud:turn')?.role).toBe('body')
+    expect(element(screen, 'roll')?.role).toBe('body')
+  })
+
   it('prints the open section overlay from the console model', () => {
     const cartera = screenOf(matchWith(), 'cartera')
     const overlay = element(cartera, 'hud:pane')

@@ -52,6 +52,8 @@ export type HudElement = {
   role?: HudTextRole
   /** Stacked lines a panel prints under its title, left aligned. */
   lines?: string[]
+  /** How far down the piece is nudged while pressed (S6 animation). */
+  pressOffset?: number
 }
 
 /** Everything the HUD shows in one state of the screen. */

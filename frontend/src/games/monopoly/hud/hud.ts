@@ -28,6 +28,8 @@ export type HudGameInput = {
   cash?: number
   /** The virtual frame; the reference portrait screen when absent. */
   frame?: { width: number; height: number }
+  /** The floating cash note, with its rise 0..1 while it climbs and fades. */
+  popup?: { text: string; rise: number }
 }
 
 /** What a press on the HUD asks for. */
@@ -103,6 +105,17 @@ export function buildHud(input: HudGameInput): HudScreen {
       icon: 'coin',
     })
   }
+  if (input.popup !== undefined) {
+    elements.push({
+      id: 'hud:popup',
+      kind: 'badge',
+      rect: { x: 184, y: 150 - input.popup.rise * 70, width: 320, height: 64 },
+      text: input.popup.text,
+      role: 'body',
+      fill: HUD_PALETTE.gold,
+      enabled: true,
+    })
+  }
   const turnText =
     view.turn === null
       ? 'Sin turno'
@@ -114,7 +127,7 @@ export function buildHud(input: HudGameInput): HudScreen {
     kind: 'bubble',
     rect: { x: 120, y: 188, width: frame.width - 240, height: 150 },
     text: turnText,
-    role: 'title',
+    role: 'body',
     fill: HUD_PALETTE.panel,
   })
 
@@ -158,7 +171,7 @@ export function buildHud(input: HudGameInput): HudScreen {
       kind: 'button',
       rect: primaryRect,
       text: primary.label,
-      role: 'title',
+      role: 'body',
       fill: HUD_PALETTE.gold,
       enabled: primary.enabled,
       icon: 'dice',

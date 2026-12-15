@@ -190,7 +190,7 @@ const ICON_DRAWERS: Record<HudIcon, IconDrawer> = {
 
 /** Paint one HUD piece inside its own rect. */
 export function paintElement(ctx: CanvasRenderingContext2D, element: HudElement): void {
-  const { rect } = element
+  const rect = { ...element.rect, y: element.rect.y + (element.pressOffset ?? 0) }
   const disabled = element.enabled === false
   const fill = disabled ? DISABLED_FILL : (element.fill ?? HUD_PALETTE.panel)
   const radius =
