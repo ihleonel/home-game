@@ -48,6 +48,7 @@ export function paintHudText(
   text: string,
   role: HudTextRole,
   centre: { x: number; y: number },
+  maxWidth?: number,
 ): void {
   const face = HUD_TEXT[role]
   ctx.font = `${face.weight} ${face.size}px ${HUD_FONT_STACK}`
@@ -57,10 +58,10 @@ export function paintHudText(
     ctx.lineWidth = face.outline
     ctx.lineJoin = 'round'
     ctx.strokeStyle = face.outlineInk
-    ctx.strokeText(text, centre.x, centre.y)
+    ctx.strokeText(text, centre.x, centre.y, maxWidth)
   }
   ctx.fillStyle = face.ink
-  ctx.fillText(text, centre.x, centre.y)
+  ctx.fillText(text, centre.x, centre.y, maxWidth)
 }
 
 /** One icon's path drawing, in the ink the caller hands it. */
@@ -214,10 +215,13 @@ export function paintElement(ctx: CanvasRenderingContext2D, element: HudElement)
   const withIcon = element.icon !== undefined
   if (element.text !== undefined) {
     const role = element.role ?? KIND_ROLE[element.kind]
-    paintHudText(ctx, element.text, role, {
-      x: rect.x + rect.width / 2,
-      y: rect.y + rect.height * (withIcon ? 0.68 : 0.5),
-    })
+    paintHudText(
+      ctx,
+      element.text,
+      role,
+      { x: rect.x + rect.width / 2, y: rect.y + rect.height * (withIcon ? 0.68 : 0.5) },
+      rect.width - 28,
+    )
   }
   if (element.icon !== undefined) {
     const size = Math.min(rect.width, rect.height) * (element.text === undefined ? 0.32 : 0.2)
@@ -229,6 +233,18 @@ export function paintElement(ctx: CanvasRenderingContext2D, element: HudElement)
       size,
       ink,
     )
+  }
+  if (element.lines !== undefined) {
+    const face = HUD_TEXT.body
+    ctx.font = `${face.weight} ${face.size}px ${HUD_FONT_STACK}`
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = HUD_PALETTE.ink
+    let y = rect.y + 78
+    for (const line of element.lines) {
+      ctx.fillText(line, rect.x + 36, y, rect.width - 72)
+      y += 48
+    }
   }
 }
 

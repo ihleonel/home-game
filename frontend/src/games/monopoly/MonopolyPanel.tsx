@@ -960,6 +960,9 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
   const [angle, setAngle] = useState(0)
   const rollsScroll = useRollsScroll(match.view.rolls)
   const capital = useCashMotion(match.view.players, match)
+  const ownSeat = match.view.players.find((player) => player.seat === match.view.you)
+  const hudCash =
+    ownSeat === undefined ? undefined : (capital.shown.get(ownSeat.seat) ?? ownSeat.cash)
   return (
     <MonopolyPanelLayout
       match={match}
@@ -981,6 +984,7 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
           onViewChange={setPane}
           busy={busy}
           onAction={onAction}
+          cash={hudCash}
           trade={trade}
           tradeOpen={tradeOpen}
           onTradeChange={setTrade}

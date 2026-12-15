@@ -1,0 +1,233 @@
+// The game screen as pure HUD data: top bar, bubble, actions, tabs and the
+// pointer resolver. Runs in Node, like the rest of the console model.
+
+import { describe, expect, it } from 'vitest'
+import type { MatchSeatRosterEntry } from '../../matchRoster'
+import type { MatchState } from '../../registry'
+import { PANES } from '../panes'
+import { HUD_PALETTE } from './hudTokens'
+import { HUD_SCREEN, hudFrame, hudPoint } from './hudSurface'
+import { buildHud, pressedHud } from './hud'
+import type { HudElement, HudScreen } from './hudSurface'
+import type { MonopolyAction, MonopolyPlayer, MonopolyView } from '../view'
+
+const roster: MatchSeatRosterEntry[] = [
+  { seat_id: 'seat-0', index: 0, display_name: 'Ana', game_marker: 'sombrero', game_marker_label: 'Sombrero' },
+  { seat_id: 'seat-1', index: 1, display_name: 'Beto', game_marker: 'perro', game_marker_label: 'Perro' },
+]
+
+function player(seat: string, overrides: Partial<MonopolyPlayer> = {}): MonopolyPlayer {
+  return {
+    seat,
+    cash: 1500,
+    position: 0,
+    properties: [],
+    in_jail: false,
+    jail_turns: 0,
+    jail_cards: 0,
+    eliminated: false,
+    ...overrides,
+  }
+}
+
+function matchWith(overrides: Partial<MonopolyView> = {}): MatchState<MonopolyView> {
+  const view: MonopolyView = {
+    finished: false,
+    winner: null,
+    phase: 'awaiting_roll',
+    turn: 'seat-0',
+    players: [player('seat-0'), player('seat-1', { cash: 1200 })],
+    owners: {},
+    last_roll: null,
+    rolls: [],
+    pending: null,
+    decks: null,
+    last_card: null,
+    buildings: {},
+    mortgaged: {},
+    bank: null,
+    debt: null,
+    auction: null,
+    offers: [],
+    actions: [],
+    you: 'seat-0',
+    ...overrides,
+  }
+  return { matchRef: 'match-1', seatIndex: 0, version: 3, roster, view }
+}
+
+const offer = {
+  id: '1',
+  proposer: 'seat-1',
+  receiver: 'seat-0',
+  give: { properties: [], cash: 50 },
+  want: { properties: [], cash: 0 },
+  valid: true,
+}
+
+const screenOf = (
+  match: MatchState<MonopolyView>,
+  pane: 'tablero' | 'cartera' | 'mesa' = 'tablero',
+  busy = false,
+): HudScreen => buildHud({ match, pane, busy })
+
+const element = (screen: HudScreen, id: string): HudElement | undefined =>
+  screen.elements.find((entry) => entry.id === id)
+
+describe('buildHud, the game screen', () => {
+  it('hangs the seat chip, the cash bar and the turn bubble on the screen', () => {
+    const screen = screenOf(matchWith())
+
+    expect(element(screen, 'hud:top')?.kind).toBe('panel')
+    expect(element(screen, 'hud:seat')).toMatchObject({ text: 'A', label: 'Ana' })
+    expect(element(screen, 'hud:cash')).toMatchObject({
+      text: '$1.500',
+      icon: 'coin',
+      kind: 'bar',
+    })
+    expect(element(screen, 'hud:turn')?.text).toBe('¡Tu turno! · Tirá los dados')
+  })
+
+  it('names the seat whose turn it is and leaves the spectator without a cash bar', () => {
+    const other = screenOf(matchWith({ turn: 'seat-1' }))
+    expect(element(other, 'hud:turn')?.text).toBe('Turno de Beto')
+
+    const spectator = screenOf(matchWith({ you: undefined }))
+    expect(element(spectator, 'hud:cash')).toBeUndefined()
+    expect(element(spectator, 'hud:seat')?.label).toBe('Espectador')
+  })
+
+  it('prints the roll as the primary button and the other offered actions beside it', () => {
+    const actions: MonopolyAction[] = [
+      { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+      { name: 'pay_income_tax', prompt: 'Elegí impuesto', options: ['percent'], freeform: false },
+      { name: 'build', prompt: 'Construí', options: ['1'], freeform: false },
+    ]
+    const screen = screenOf(matchWith({ actions }))
+
+    expect(element(screen, 'roll')).toMatchObject({
+      kind: 'button',
+      text: 'Tirá los dados',
+      icon: 'dice',
+      fill: HUD_PALETTE.gold,
+      enabled: true,
+    })
+    expect(element(screen, 'pay_income_tax:percent')).toMatchObject({
+      text: 'Elegí impuesto: percent',
+      enabled: true,
+    })
+    expect(element(screen, 'build:1')?.text).toBe('Construí en Avenida Mediterráneo · $50')
+  })
+
+  it('disables the primary button while nothing can be rolled', () => {
+    const primary = element(screenOf(matchWith()), 'noop')
+
+    expect(primary).toMatchObject({ text: 'Esperá tu turno', enabled: false })
+  })
+
+  it('puts the three tabs at the bottom in the panel order, the open one active', () => {
+    const screen = screenOf(matchWith(), 'cartera')
+    const tabs = PANES.map(({ key }) => element(screen, `tab:${key}`))
+
+    expect(tabs.map((tab) => tab?.text)).toEqual(PANES.map(({ label }) => label))
+    expect(tabs.map((tab) => tab?.active)).toEqual([false, true, false])
+    for (const tab of tabs) expect(tab?.enabled).toBe(true)
+  })
+
+  it('hangs a badge with the waiting offers on the table tab and the actions on the wallet tab', () => {
+    const actions: MonopolyAction[] = [
+      { name: 'build', prompt: 'Construí', options: ['1'], freeform: false },
+    ]
+    const screen = screenOf(matchWith({ offers: [offer, { ...offer, id: '2' }], actions }))
+
+    expect(element(screen, 'tab-badge:mesa')).toMatchObject({ text: '2', kind: 'badge' })
+    expect(element(screen, 'tab-badge:cartera')).toMatchObject({ text: '1', kind: 'badge' })
+  })
+
+  it('cuts the secondary actions at four with an ellipsis entry', () => {
+    const actions: MonopolyAction[] = [
+      { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+      { name: 'pay_income_tax', prompt: 'Elegí impuesto', options: ['a', 'b', 'c', 'd'], freeform: false },
+    ]
+    const screen = screenOf(matchWith({ actions }))
+    const secondary = screen.elements.filter(
+      (entry) => entry.id.startsWith('pay_income_tax:') || entry.id === 'hud:more',
+    )
+
+    expect(secondary).toHaveLength(4)
+    expect(secondary[3]).toMatchObject({ id: 'hud:more', text: '…', enabled: false })
+  })
+
+  it('greys the action buttons while busy but keeps the tabs pressable', () => {
+    const actions: MonopolyAction[] = [
+      { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+      { name: 'build', prompt: 'Construí', options: ['1'], freeform: false },
+    ]
+    const screen = screenOf(matchWith({ actions }), 'tablero', true)
+
+    expect(element(screen, 'roll')?.enabled).toBe(false)
+    expect(element(screen, 'build:1')?.enabled).toBe(false)
+    expect(element(screen, 'tab:tablero')?.enabled).toBe(true)
+  })
+
+  it('prints the open section overlay from the console model', () => {
+    const cartera = screenOf(matchWith(), 'cartera')
+    const overlay = element(cartera, 'hud:pane')
+
+    expect(overlay?.lines?.[0]).toBe('Tu situación')
+    expect(overlay?.lines).toContain('Capital: $1.500')
+    expect(element(screenOf(matchWith(), 'tablero'), 'hud:pane')).toBeUndefined()
+  })
+})
+
+describe('pressedHud, what a press on the HUD does', () => {
+  const actions: MonopolyAction[] = [
+    { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+    { name: 'pay_income_tax', prompt: 'Elegí impuesto', options: ['percent'], freeform: false },
+  ]
+  const screen = screenOf(matchWith({ actions }), 'tablero')
+  const centreOf = (id: string) => {
+    const rect = element(screen, id)?.rect
+    if (rect === undefined) throw new Error(`missing ${id}`)
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+  }
+
+  it('opens the view of the pressed tab', () => {
+    expect(pressedHud(screen, centreOf('tab:mesa'))).toEqual({ kind: 'pane', pane: 'mesa' })
+  })
+
+  it('submits an action command, splitting the option after the first colon', () => {
+    expect(pressedHud(screen, centreOf('pay_income_tax:percent'))).toEqual({
+      kind: 'command',
+      name: 'pay_income_tax',
+      value: 'percent',
+    })
+    expect(pressedHud(screen, centreOf('roll'))).toEqual({
+      kind: 'command',
+      name: 'roll',
+      value: null,
+    })
+  })
+
+  it('answers nothing for bare decorative pieces', () => {
+    expect(pressedHud(screen, centreOf('hud:turn'))).toBeNull()
+    expect(pressedHud(screen, { x: 5, y: 5 })).toBeNull()
+  })
+})
+
+describe('the HUD frame follows the canvas aspect', () => {
+  it('keeps the portrait reference and widens or narrows with the screen', () => {
+    expect(HUD_SCREEN).toEqual({ width: 1080, height: 1920 })
+    expect(hudFrame(9 / 16)).toEqual({ width: 1080, height: 1920 })
+    expect(hudFrame(9 / 19.5)).toEqual({ width: 1080, height: 2340 })
+    expect(hudFrame(16 / 9)).toEqual({ width: 1080, height: 900 })
+  })
+
+  it('maps a pointer of the drawn canvas into the same frame the model laid out', () => {
+    const frame = hudFrame(540 / 960)
+    expect(hudPoint({ x: 270, y: 480 }, { width: 540, height: 960 })).toEqual({
+      x: frame.width / 2,
+      y: frame.height / 2,
+    })
+  })
+})

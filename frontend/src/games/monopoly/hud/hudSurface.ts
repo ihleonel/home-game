@@ -50,6 +50,8 @@ export type HudElement = {
   label?: string
   /** The face the painter draws the text with. */
   role?: HudTextRole
+  /** Stacked lines a panel prints under its title, left aligned. */
+  lines?: string[]
 }
 
 /** Everything the HUD shows in one state of the screen. */
@@ -78,12 +80,20 @@ export function hudAt(screen: HudScreen, point: { x: number; y: number }): HudEl
   return null
 }
 
-/** A pointer in the drawn canvas, mapped into the virtual screen. */
+/** The virtual frame of the HUD for a canvas of the given aspect: 1080 wide, height by aspect. */
+export function hudFrame(aspect: number): { width: number; height: number } {
+  const safeAspect = aspect > 0 ? aspect : 9 / 16
+  const height = Math.min(2340, Math.max(900, Math.round(HUD_SCREEN.width / safeAspect)))
+  return { width: HUD_SCREEN.width, height }
+}
+
+/** A pointer in the drawn canvas, mapped into the same frame the model laid out. */
 export function hudPoint(
   point: { x: number; y: number },
   canvas: { width: number; height: number },
 ): { x: number; y: number } {
   const width = canvas.width === 0 ? HUD_SCREEN.width : canvas.width
   const height = canvas.height === 0 ? HUD_SCREEN.height : canvas.height
-  return { x: (point.x * HUD_SCREEN.width) / width, y: (point.y * HUD_SCREEN.height) / height }
+  const frame = hudFrame(width / height)
+  return { x: (point.x * frame.width) / width, y: (point.y * frame.height) / height }
 }

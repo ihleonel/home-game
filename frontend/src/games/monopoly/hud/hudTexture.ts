@@ -17,10 +17,13 @@ import type { HudScreen } from './hudSurface'
 const ANISOTROPY = 4
 
 /** The painted HUD as a texture, in the virtual screen's own pixel size. */
-export function hudTexture(screen: HudScreen): CanvasTexture {
+export function hudTexture(
+  screen: HudScreen,
+  frame: { width: number; height: number } = HUD_SCREEN,
+): CanvasTexture {
   const canvas = document.createElement('canvas')
-  canvas.width = HUD_SCREEN.width
-  canvas.height = HUD_SCREEN.height
+  canvas.width = frame.width
+  canvas.height = frame.height
   const ctx = canvas.getContext('2d')
   if (ctx === null) throw new Error('no 2d context for the HUD sheet')
   paintHudScreen(ctx, screen)

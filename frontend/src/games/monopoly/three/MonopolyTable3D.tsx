@@ -21,12 +21,16 @@ import { PerspectiveCamera } from '@react-three/drei'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { Object3D } from 'three'
-import type { Group } from 'three'
+import type { Group, PerspectiveCamera as ThreePerspectiveCamera } from 'three'
 import { RoundedBox } from '@react-three/drei'
 import { BOARD, spaceAt } from '../board'
 import { buildingColour } from '../scenery'
 import { HUD_PALETTE } from '../hud/hudTokens'
 import { badgeTexture } from './badgeTexture'
+import { buildHud, pressedHud } from '../hud/hud'
+import type { HudPress } from '../hud/hud'
+import { hudFrame } from '../hud/hudSurface'
+import { hudTexture } from '../hud/hudTexture'
 import { CityScenery } from './Scenery3D'
 import { buildConsole } from '../console'
 import { Console3D } from './Console3D'
@@ -419,10 +423,12 @@ function SeatCamera({
   seat,
   pane,
   angle,
+  children,
 }: {
   seat: number
   pane: MonopolyPane
   angle: number
+  children?: ReactNode
 }) {
   // The frame's own shape decides the field of view (W6): a square phone frame
   // needs a wider one or the seat's corner falls off the bottom. The section
@@ -442,7 +448,68 @@ function SeatCamera({
       near={0.1}
       position={[placed.position.x, placed.position.y, placed.position.z]}
       rotation={[placed.rotation.x, placed.rotation.y, 0, placed.rotation.order]}
-    />
+    >
+      {children}
+    </PerspectiveCamera>
+  )
+}
+
+/**
+ * The screen-space HUD as a fullscreen quad in front of the camera (T10 of
+ * ``monopoly-go-look.md``): the same WebGL canvas, depth test off so it always
+ * covers the scene, and a press only stops there when it lands on a HUD piece.
+ */
+function HudOverlay({
+  match,
+  pane,
+  busy,
+  cash,
+  onPress,
+}: {
+  match: MatchState<MonopolyView>
+  pane: MonopolyPane
+  busy: boolean
+  cash?: number
+  onPress: (press: HudPress | null) => void
+}) {
+  const size = useThree((state) => state.size)
+  const camera = useThree((state) => state.camera) as ThreePerspectiveCamera
+  const aspect = size.height === 0 ? 9 / 16 : size.width / size.height
+  const frame = useMemo(() => hudFrame(aspect), [aspect])
+  const screen = useMemo(
+    () => buildHud({ match, pane, busy, cash, frame }),
+    [match, pane, busy, cash, frame],
+  )
+  const key = useMemo(() => JSON.stringify(screen), [screen])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const texture = useMemo(() => hudTexture(screen, frame), [key, frame.width, frame.height])
+  useEffect(() => () => texture.dispose(), [texture])
+  const height = 2 * Math.tan((camera.fov * Math.PI) / 360)
+  return (
+    <mesh
+      frustumCulled={false}
+      onClick={(event) => {
+        if (event.uv === undefined) return
+        const press = pressedHud(screen, {
+          x: event.uv.x * frame.width,
+          y: (1 - event.uv.y) * frame.height,
+        })
+        if (press === null) return
+        event.stopPropagation()
+        onPress(press)
+      }}
+      position={[0, 0, -1]}
+      renderOrder={45}
+    >
+      <planeGeometry args={[height * aspect, height]} />
+      <meshBasicMaterial
+        depthTest={false}
+        depthWrite={false}
+        map={texture}
+        toneMapped={false}
+        transparent
+      />
+    </mesh>
   )
 }
 
@@ -982,6 +1049,7 @@ export function MonopolyTable3D({
   tradeOpen = false,
   onTradeChange,
   onTradeOpenChange,
+  cash,
 }: {
   match: MatchState<MonopolyView>
   seat: number
@@ -1001,6 +1069,8 @@ export function MonopolyTable3D({
   tradeOpen?: boolean
   onTradeChange?: (next: MonopolyTradeDraft) => void
   onTradeOpenChange?: (open: boolean) => void
+  /** The cash the panel currently shows (animated), when it overrides the view. */
+  cash?: number
   /**
    * How far the table has been turned, in radians, clockwise (V3, X7).
    *
@@ -1086,7 +1156,26 @@ export function MonopolyTable3D({
         {/* The reference photograph is a board on a pale surface: the wood is
             gone, and the background is white so the board is the object. */}
         <color args={['#ffffff']} attach="background" />
-        <SeatCamera angle={angle} pane={pane} seat={seat} />
+        <SeatCamera angle={angle} pane={pane} seat={seat}>
+          <HudOverlay
+            busy={busy}
+            cash={cash}
+            match={match}
+            onPress={(press) => {
+              if (press === null) return
+              if (press.kind === 'pane') {
+                onViewChange?.(press.pane)
+                return
+              }
+              if (press.name === 'trade' && press.value === 'open') {
+                onTradeOpenChange?.(true)
+                return
+              }
+              onAction?.(press.name, press.value)
+            }}
+            pane={pane}
+          />
+        </SeatCamera>
         <FollowTurn
           angle={angle}
           autoRef={autoRef}
