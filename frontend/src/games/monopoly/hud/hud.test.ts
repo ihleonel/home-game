@@ -144,7 +144,7 @@ describe('buildHud, the game screen', () => {
     const dice = element(waiting, 'noop')
     const purchase = element(waiting, 'buy')
 
-    expect(dice).toMatchObject({ text: 'Esperá tu turno', enabled: false, circle: true })
+    expect(dice).toMatchObject({ text: 'Elegí una acción', enabled: false, circle: true })
     expect(purchase).toMatchObject({ kind: 'button', text: 'Comprá', enabled: true })
     expect(purchase?.circle).toBeUndefined()
 
@@ -171,10 +171,39 @@ describe('buildHud, the game screen', () => {
     }
   })
 
+  it('always surfaces the valueless actions like Terminá tu turno beside the property ones', () => {
+    const actions: MonopolyAction[] = [
+      { name: 'build', prompt: 'Construí', options: ['18'], freeform: false },
+      { name: 'sell', prompt: 'Vendé', options: ['18'], freeform: false },
+      { name: 'mortgage', prompt: 'Hipotecá', options: ['8', '18'], freeform: false },
+      { name: 'end_turn', prompt: 'Terminá tu turno.', options: [], freeform: false },
+    ]
+    const screen = screenOf(matchWith({ actions }))
+    const endTurn = element(screen, 'end_turn')
+    const first = element(screen, 'build:18')
+    if (endTurn === undefined || first === undefined) throw new Error('missing progress buttons')
+
+    expect(endTurn).toMatchObject({ kind: 'button', text: 'Terminá tu turno.', enabled: true })
+    expect(endTurn.rect.x).toBeGreaterThan(first.rect.x)
+    expect(element(screen, 'mortgage:18')).toBeUndefined()
+
+    const cash: MonopolyAction[] = [
+      { name: 'sell', prompt: 'Vendé', options: ['18'], freeform: false },
+      { name: 'mortgage', prompt: 'Hipotecá', options: ['8'], freeform: false },
+      { name: 'pay_debt', prompt: 'Pagá la deuda.', options: [], freeform: false },
+      { name: 'declare_bankruptcy', prompt: 'Declarate en bancarrota.', options: [], freeform: false },
+    ]
+    const raising = screenOf(matchWith({ actions: cash }))
+    expect(element(raising, 'pay_debt')).toBeDefined()
+    expect(element(raising, 'declare_bankruptcy')).toBeDefined()
+  })
+
   it('disables the primary button while nothing can be rolled', () => {
     const primary = element(screenOf(matchWith()), 'noop')
+    const waiting = element(screenOf(matchWith({ turn: 'seat-1' })), 'noop')
 
-    expect(primary).toMatchObject({ text: 'Esperá tu turno', enabled: false })
+    expect(primary).toMatchObject({ text: 'Elegí una acción', enabled: false })
+    expect(waiting).toMatchObject({ text: 'Esperá tu turno', enabled: false })
   })
 
   it('puts the three tabs at the bottom in the panel order, the open one active', () => {

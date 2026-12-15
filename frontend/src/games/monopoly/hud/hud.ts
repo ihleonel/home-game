@@ -327,7 +327,7 @@ export function buildHud(input: HudGameInput): HudScreen {
             id: 'noop',
             kind: 'button',
             rect: primaryRect,
-            text: 'Esperá tu turno',
+            text: view.turn === view.you ? 'Elegí una acción' : 'Esperá tu turno',
             role: 'title',
             fill: HUD_PALETTE.gold,
             enabled: false,
@@ -363,21 +363,29 @@ export function buildHud(input: HudGameInput): HudScreen {
   }
 
   // On a purchase decision the server sends both answers: Rechazar sits on the
-  // left and Comprar on the right, whatever order the server listed them in.
-  const rank = (command: Command): number =>
-    command.name === 'decline' ? 0 : command.name === 'buy' ? 2 : 1
-  const ordered = [...rest].sort((a, b) => rank(a) - rank(b))
+  // left and Comprar on the right. Valueless progression commands (end turn,
+  // pay the debt, bankruptcy) must always stay on screen, so they take the
+  // side slots ahead of the option commands; the rest fall back to the first
+  // option plus the ellipsis rule.
   const declineSlot = rest.find((command) => command.name === 'decline')
   const buySlot = rest.find((command) => command.name === 'buy')
-  const slots: (Command | { id: string; label: string; enabled: boolean })[] =
-    ordered.length > 2
-      ? declineSlot !== undefined || buySlot !== undefined
-        ? [
-            declineSlot ?? ordered.find((command) => command !== buySlot) ?? ordered[0],
-            buySlot ?? ordered.find((command) => command !== declineSlot) ?? ordered[1],
-          ]
-        : [ordered[0], { id: 'hud:more', label: '…', enabled: false }]
-      : ordered
+  const valueless = rest.filter((command) => !command.id.includes(':'))
+  const optionCommands = rest.filter((command) => command.id.includes(':'))
+  let slots: (Command | { id: string; label: string; enabled: boolean })[]
+  if (declineSlot !== undefined && buySlot !== undefined) {
+    slots = [declineSlot, buySlot]
+  } else if (valueless.length >= 2) {
+    slots = [valueless[0], valueless[1]]
+  } else if (valueless.length === 1) {
+    const only = valueless[0]
+    const other = rest.find((command) => command !== only)
+    slots = other === undefined ? [only] : [other, only]
+  } else {
+    slots =
+      optionCommands.length > 2
+        ? [optionCommands[0], { id: 'hud:more', label: '…', enabled: false }]
+        : optionCommands
+  }
   if (pane === 'tablero' && slots.length > 0) {
     const slotWidth = 220 * s
     const sideY = tabsY - 16 * s - 160 * s
