@@ -17,6 +17,7 @@ import {
   seatAzimuth,
   seatCorner,
   turnToFace,
+  turnedPoint,
 } from './camera'
 import type { Point3 } from './camera'
 
@@ -410,6 +411,18 @@ describe('turning the table towards a piece', () => {
       const delta = Math.atan2(Math.sin(measured - azimuth), Math.cos(measured - azimuth))
       expect([seat, Math.abs(delta) < 1e-9]).toEqual([seat, true])
     }
+  })
+})
+
+describe('turning a point with the table', () => {
+  it('rotates a piece around the board centre the way three turns the table', () => {
+    const point = { x: 10.5, y: 0.5, z: 10.5 }
+    const quarter = turnedPoint(point, Math.PI / 2)
+
+    expect(quarter.x).toBeCloseTo(10.5, 6)
+    expect(quarter.y).toBeCloseTo(0.5, 6)
+    expect(quarter.z).toBeCloseTo(0.5, 6)
+    expect(turnedPoint(point, 0)).toEqual(point)
   })
 })
 

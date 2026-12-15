@@ -48,6 +48,7 @@ import {
   BOARD_CENTER,
   isoCamera,
   cellCenter,
+  turnedPoint,
   centrePrintRotation,
   dragTurnRadians,
   nearestTurn,
@@ -429,12 +430,14 @@ function SeatCamera({
   turnRef,
   following,
   reduced,
+  angle,
   children,
 }: {
   ownRef: RefObject<Point3 | null>
   turnRef: RefObject<Point3 | null>
   following: boolean
   reduced: boolean
+  angle: number
   children?: ReactNode
 }) {
   const size = useThree((state) => state.size)
@@ -450,8 +453,11 @@ function SeatCamera({
   useFrame((_, delta) => {
     const node = nodeRef.current
     if (node === null) return
-    const target =
-      ((following ? ownRef.current ?? turnRef.current : turnRef.current) ?? BOARD_CENTER)
+    const raw =
+      (following ? ownRef.current ?? turnRef.current : turnRef.current) ?? BOARD_CENTER
+    // The focus refs live in board coordinates; the table's turn moves the piece
+    // in the world, so the eye follows the turned point.
+    const target = turnedPoint(raw, angle)
     if (focusRef.current === null) focusRef.current = { x: target.x, z: target.z }
     const focus = focusRef.current
     const factor = reduced ? 1 : 1 - Math.exp(-FOCUS_DAMPING * delta)
@@ -554,9 +560,9 @@ function HudOverlay({
 
   const popupState = popup === null ? undefined : { text: popup.text, rise }
   const base = useMemo(
-    () => buildHud({ match, pane, busy, cash, frame, popup: popupState }),
+    () => buildHud({ match, pane, busy, cash, frame, popup: popupState, tradeOpen }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [match, pane, busy, cash, frame, popupState?.text, popupState?.rise],
+    [match, pane, busy, cash, frame, popupState?.text, popupState?.rise, tradeOpen],
   )
   const dialog = useMemo(
     () => buildHudDialog({ match, trade, tradeOpen, busy, frame }),
@@ -1301,6 +1307,7 @@ export function MonopolyTable3D({
             gone, and the background is white so the board is the object. */}
         <color args={['#ffffff']} attach="background" />
         <SeatCamera
+          angle={angle}
           following={match.view.you !== undefined}
           ownRef={ownPointRef}
           reduced={reduced}

@@ -249,6 +249,63 @@ describe('buildHud, the game screen', () => {
     expect(element(screen, 'roll')?.role).toBe('title')
   })
 
+  it('offers Comercio under the bubble while a trade can be proposed and none is open', () => {
+    const propose: MonopolyAction = { name: 'propose', prompt: 'Proponé', options: [], freeform: true }
+    const screen = screenOf(matchWith({ actions: [propose] }))
+    const button = element(screen, 'trade:open')
+    const rect = button?.rect
+    if (rect === undefined) throw new Error('missing trade:open')
+
+    expect(button).toMatchObject({ kind: 'button', text: 'Comercio', icon: 'cards' })
+    expect(pressedHud(screen, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 })).toEqual({
+      kind: 'command',
+      name: 'trade',
+      value: 'open',
+    })
+    const open = buildHud({
+      match: matchWith({ actions: [propose] }),
+      pane: 'tablero',
+      busy: false,
+      tradeOpen: true,
+    })
+    expect(element(open, 'trade:open')).toBeUndefined()
+  })
+
+  it('lists open offers on the table overlay with the responses the server offers', () => {
+    const responses: MonopolyAction[] = [
+      { name: 'accept', prompt: 'Aceptá', options: ['1'], freeform: false },
+      { name: 'reject', prompt: 'Rechazá', options: ['1'], freeform: false },
+    ]
+    const screen = screenOf(matchWith({ offers: [offer], actions: responses }), 'mesa')
+    const accept = element(screen, 'accept:1')
+    const rect = accept?.rect
+    if (rect === undefined) throw new Error('missing accept:1')
+
+    expect(accept).toMatchObject({ kind: 'button', text: 'Aceptar' })
+    expect(element(screen, 'reject:1')).toMatchObject({ text: 'Rechazar' })
+    expect(pressedHud(screen, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 })).toEqual({
+      kind: 'command',
+      name: 'accept',
+      value: '1',
+    })
+
+    const stale = screenOf(matchWith({ offers: [{ ...offer, valid: false }], actions: responses }), 'mesa')
+    expect(element(stale, 'accept:1')).toBeUndefined()
+    expect(element(stale, 'reject:1')).toBeDefined()
+
+    const withdrawResponse: MonopolyAction[] = [
+      { name: 'withdraw', prompt: 'Retirá', options: ['1'], freeform: false },
+    ]
+    const proposer = screenOf(
+      matchWith({
+        offers: [{ ...offer, proposer: 'seat-0', receiver: 'seat-1' }],
+        actions: withdrawResponse,
+      }),
+      'mesa',
+    )
+    expect(element(proposer, 'withdraw:1')).toMatchObject({ text: 'Retirar' })
+  })
+
   it('prints the open section overlay from the console model and steps the board HUD aside', () => {
     const actions: MonopolyAction[] = [
       { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },

@@ -343,6 +343,23 @@ export function fovForPoints(
   )
 }
 
+/**
+ * A board point after the table's turn: rotated around the board's centre with
+ * three's own Y sense, which is what maps a piece's board position to its world
+ * position once the player has turned the table.
+ */
+export function turnedPoint(point: Point3, angle: number): Point3 {
+  const dx = point.x - BOARD_CENTER.x
+  const dz = point.z - BOARD_CENTER.z
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  return {
+    x: BOARD_CENTER.x + dx * cos + dz * sin,
+    y: point.y,
+    z: BOARD_CENTER.z - dx * sin + dz * cos,
+  }
+}
+
 /** The elevation of the fixed isometric view, in degrees (S1 of ``monopoly-go-look.md``). */
 export const ISO_ELEVATION_DEGREES = 38
 

@@ -30,6 +30,8 @@ export type HudGameInput = {
   frame?: { width: number; height: number }
   /** The floating cash note, with its rise 0..1 while it climbs and fades. */
   popup?: { text: string; rise: number }
+  /** Whether the trade modal is open, so its opening button steps aside. */
+  tradeOpen?: boolean
 }
 
 /** What a press on the HUD asks for. */
@@ -74,6 +76,7 @@ export function buildHud(input: HudGameInput): HudScreen {
   // Controls shrink with a short frame (mobile), so the board stays in sight.
   const s = hudScale(frame)
   const pad = 24 * s
+  const tabsY = frame.height - pad - 150 * s
   const elements: HudElement[] = []
   const own = view.players.find((player) => player.seat === view.you) ?? null
 
@@ -139,6 +142,24 @@ export function buildHud(input: HudGameInput): HudScreen {
       enabled: true,
     },
   )
+  if (
+    pane === 'tablero' &&
+    own !== null &&
+    input.tradeOpen !== true &&
+    view.actions.some((action) => action.name === 'propose')
+  ) {
+    elements.push({
+      id: 'trade:open',
+      kind: 'button',
+      rect: { x: 48 * s, y: pad + 326 * s, width: 230 * s, height: 96 * s },
+      text: 'Comercio',
+      role: 'label',
+      fill: HUD_PALETTE.gold,
+      icon: 'cards',
+      label: 'Comercio',
+      enabled: !busy,
+    })
+  }
   if (input.popup !== undefined) {
     elements.push({
       id: 'hud:popup',
@@ -170,6 +191,50 @@ export function buildHud(input: HudGameInput): HudScreen {
   if (pane !== 'tablero') {
     const plate = sectionSurface(match, pane)
     const lines = plate?.lines.map((line) => line.text) ?? []
+    // Open offers answer here on the table overlay, with the very options the
+    // server listed for each offer id.
+    const responses: { id: string; label: string; fill: string; role: HudElement['role'] }[] =
+      []
+    if (pane === 'mesa') {
+      const optionsOf = (name: string) =>
+        new Set(view.actions.find((action) => action.name === name)?.options ?? [])
+      const accepts = optionsOf('accept')
+      const rejects = optionsOf('reject')
+      const withdraws = optionsOf('withdraw')
+      for (const openOffer of view.offers) {
+        if (openOffer.valid && openOffer.receiver === view.you && accepts.has(openOffer.id)) {
+          responses.push({
+            id: `accept:${openOffer.id}`,
+            label: 'Aceptar',
+            fill: HUD_PALETTE.green,
+            role: 'button',
+          })
+        }
+        if (openOffer.receiver === view.you && rejects.has(openOffer.id)) {
+          responses.push({
+            id: `reject:${openOffer.id}`,
+            label: 'Rechazar',
+            fill: HUD_PALETTE.red,
+            role: 'button',
+          })
+        }
+        if (openOffer.proposer === view.you && withdraws.has(openOffer.id)) {
+          responses.push({
+            id: `withdraw:${openOffer.id}`,
+            label: 'Retirar',
+            fill: HUD_PALETTE.paper,
+            role: 'body',
+          })
+        }
+      }
+    }
+    const rowHeight = 70 * s
+    const rowGap = 10 * s
+    const top = 180 * s
+    const baseHeight = (96 + lines.length * 48 + 12) * s
+    const available = tabsY - 12 * s - top
+    const maxRows = Math.max(0, Math.floor((available - baseHeight) / (rowHeight + rowGap)))
+    const shown = responses.slice(0, maxRows)
     // The overlay owns the middle of the screen: the bubble and the action
     // buttons step aside so nothing covers the panel.
     elements.push({
@@ -177,12 +242,28 @@ export function buildHud(input: HudGameInput): HudScreen {
       kind: 'panel',
       rect: {
         x: 60 * s,
-        y: 180 * s,
+        y: top,
         width: frame.width - 120 * s,
-        height: (96 + lines.length * 48 + 12) * s,
+        height: baseHeight + shown.length * (rowHeight + rowGap),
       },
       lines,
       fill: HUD_PALETTE.panel,
+    })
+    shown.forEach((response, index) => {
+      elements.push({
+        id: response.id,
+        kind: 'button',
+        rect: {
+          x: 92 * s,
+          y: top + baseHeight + index * (rowHeight + rowGap),
+          width: frame.width - 184 * s,
+          height: rowHeight,
+        },
+        text: response.label,
+        role: response.role,
+        fill: response.fill,
+        enabled: !busy,
+      })
     })
   }
 
@@ -192,7 +273,6 @@ export function buildHud(input: HudGameInput): HudScreen {
     commands.find((command) => !command.id.includes(':'))
   const rest = commands.filter((command) => command !== primary)
 
-  const tabsY = frame.height - pad - 150 * s
   const rollSize = 270 * s
   const rollY = tabsY - 16 * s - rollSize
   const primaryRect = {
