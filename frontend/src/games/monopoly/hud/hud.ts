@@ -362,13 +362,27 @@ export function buildHud(input: HudGameInput): HudScreen {
     })
   }
 
+  // On a purchase decision the server sends both answers: Rechazar sits on the
+  // left and Comprar on the right, whatever order the server listed them in.
+  const rank = (command: Command): number =>
+    command.name === 'decline' ? 0 : command.name === 'buy' ? 2 : 1
+  const ordered = [...rest].sort((a, b) => rank(a) - rank(b))
+  const declineSlot = rest.find((command) => command.name === 'decline')
+  const buySlot = rest.find((command) => command.name === 'buy')
   const slots: (Command | { id: string; label: string; enabled: boolean })[] =
-    rest.length > 2 ? [rest[0], { id: 'hud:more', label: '…', enabled: false }] : rest
+    ordered.length > 2
+      ? declineSlot !== undefined || buySlot !== undefined
+        ? [
+            declineSlot ?? ordered.find((command) => command !== buySlot) ?? ordered[0],
+            buySlot ?? ordered.find((command) => command !== declineSlot) ?? ordered[1],
+          ]
+        : [ordered[0], { id: 'hud:more', label: '…', enabled: false }]
+      : ordered
   if (pane === 'tablero' && slots.length > 0) {
     const slotWidth = 220 * s
     const sideY = tabsY - 16 * s - 160 * s
     slots.forEach((slot, index) => {
-      const left = index === 0
+      const left = slots.length === 1 ? slot.id !== 'buy' : index === 0
       elements.push({
         id: slot.id,
         kind: 'button',

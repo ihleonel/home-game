@@ -155,6 +155,22 @@ describe('buildHud, the game screen', () => {
     expect(element(withRoll, 'buy')).toMatchObject({ kind: 'button', text: 'Comprá', enabled: true })
   })
 
+  it('stands Rechazar on the left and Comprar on the right when the server offers both', () => {
+    const buy: MonopolyAction = { name: 'buy', prompt: 'Comprá Avenida Báltica por $60.', options: [], freeform: false }
+    const decline: MonopolyAction = { name: 'decline', prompt: 'No la compres.', options: [], freeform: false }
+    for (const actions of [[buy, decline], [decline, buy]]) {
+      const screen = screenOf(matchWith({ actions }))
+      const left = element(screen, 'decline')
+      const right = element(screen, 'buy')
+      if (left === undefined || right === undefined) throw new Error('missing purchase buttons')
+
+      expect(left.rect.x).toBeLessThan(right.rect.x)
+      expect(left.rect.y).toBe(right.rect.y)
+      expect(left.fill).toBe(HUD_PALETTE.green)
+      expect(right.fill).toBe(HUD_PALETTE.blue)
+    }
+  })
+
   it('disables the primary button while nothing can be rolled', () => {
     const primary = element(screenOf(matchWith()), 'noop')
 
