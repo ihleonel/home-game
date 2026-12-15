@@ -9,9 +9,8 @@
  * drift from the painted one.
  *
  * This module owns the geometry and the hit rule and nothing else. What each
- * plate says is ``console.ts``; how it is painted is ``three/consoleInk.ts``.
- * Both read these rects, so the picture, the mirror and the hit test cannot
- * disagree about where a control is.
+ * plate says is ``console.ts``; the HUD reads those lines through ``hud/hud.ts``
+ * and ``hud/hudDialog.ts``, and the DOM mirror announces the same facts.
  */
 
 /** The plates, in paint order: later ones are drawn, and hit, on top. */

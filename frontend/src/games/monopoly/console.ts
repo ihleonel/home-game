@@ -457,6 +457,20 @@ function tabs(pane: MonopolyPane): Surface {
   }
 }
 
+/**
+ * The section plate the HUD overlay prints for the open section, or ``null``
+ * on the board tab: same content the console model carries, without building
+ * the plates no reader uses any more.
+ */
+export function sectionSurface(
+  match: MatchState<MonopolyView>,
+  pane: MonopolyPane,
+): Surface | null {
+  if (pane === 'cartera') return cartera(match)
+  if (pane === 'mesa') return mesa(match)
+  return null
+}
+
 /** Everything the console shows for this state of the match. */
 export function buildConsole(
   match: MatchState<MonopolyView>,

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { BOARD_SIZE } from '../board'
-import { CONSOLE_SIZE } from '../console'
 import { GRID_SIZE } from '../grid'
 import {
   BOARD_CENTER,
@@ -17,11 +16,9 @@ import {
   nearestTurn,
   seatAzimuth,
   seatCorner,
-  sectionCamera,
   turnToFace,
 } from './camera'
-import type { Point3, SeatCamera } from './camera'
-import { BOARD_TOP, CONSOLE_PLACE } from './consolePlace'
+import type { Point3 } from './camera'
 
 /** The four corners of the printed board in world units, in circuit order. */
 const CORNERS: readonly { seat: number; point: Point3 }[] = [
@@ -412,123 +409,6 @@ describe('turning the table towards a piece', () => {
       const measured = seatAzimuth(seat)
       const delta = Math.atan2(Math.sin(measured - azimuth), Math.cos(measured - azimuth))
       expect([seat, Math.abs(delta) < 1e-9]).toEqual([seat, true])
-    }
-  })
-})
-
-describe('the camera of a printed section', () => {
-  /** The ground the atlas gives the two section plates (S5, T10). */
-  const MESA = { x: 0, y: 64, width: 320, height: 288 }
-  const CARTERA = { x: 320, y: 64, width: 320, height: 288 }
-  const rectOf = (pane: 'mesa' | 'cartera') => (pane === 'mesa' ? MESA : CARTERA)
-
-  /** The four world corners of a console rect at a given turn, rebuilt from scratch. */
-  function sectionCorners(
-    rect: { x: number; y: number; width: number; height: number },
-    angle: number,
-  ): Point3[] {
-    const plateHeight = (CONSOLE_PLACE.width * CONSOLE_SIZE.height) / CONSOLE_SIZE.width
-    const px = CONSOLE_PLACE.position[0]
-    const pz = CONSOLE_PLACE.position[2]
-    const corner = (tx: number, ty: number): Point3 => {
-      const localX = px + (tx / CONSOLE_SIZE.width - 0.5) * CONSOLE_PLACE.width
-      const localZ = pz + (0.5 - ty / CONSOLE_SIZE.height) * plateHeight
-      const dx = localX - BOARD_CENTER.x
-      const dz = localZ - BOARD_CENTER.z
-      return {
-        x: BOARD_CENTER.x + dx * Math.cos(angle) + dz * Math.sin(angle),
-        y: BOARD_TOP,
-        z: BOARD_CENTER.z - dx * Math.sin(angle) + dz * Math.cos(angle),
-      }
-    }
-    return [
-      corner(rect.x, rect.y),
-      corner(rect.x + rect.width, rect.y),
-      corner(rect.x + rect.width, rect.y + rect.height),
-      corner(rect.x, rect.y + rect.height),
-    ]
-  }
-
-  /** Whether a point lands inside a placed camera's frustum, computed from scratch. */
-  function insidePlacedFrame(placed: SeatCamera, aspect: number, point: Point3): boolean {
-    const { position, target, fov } = placed
-    const forward = {
-      x: target.x - position.x,
-      y: target.y - position.y,
-      z: target.z - position.z,
-    }
-    const length = Math.hypot(forward.x, forward.y, forward.z)
-    const f = { x: forward.x / length, y: forward.y / length, z: forward.z / length }
-    const rightLength = Math.hypot(f.z, f.x) || 1
-    const r = { x: f.z / rightLength, y: 0, z: -f.x / rightLength }
-    const u = {
-      x: r.y * f.z - r.z * f.y,
-      y: r.z * f.x - r.x * f.z,
-      z: r.x * f.y - r.y * f.x,
-    }
-    const d = { x: point.x - position.x, y: point.y - position.y, z: point.z - position.z }
-    const depth = Math.abs(d.x * f.x + d.y * f.y + d.z * f.z)
-    const across = Math.abs(d.x * r.x + d.y * r.y + d.z * r.z)
-    const vertical = Math.abs(d.x * u.x + d.y * u.y + d.z * u.z)
-    const half = (fov * Math.PI) / 360
-    return vertical <= Math.tan(half) * depth && across <= Math.tan(half) * aspect * depth
-  }
-
-  it('keeps the seat camera for the board tab, whatever the turn', () => {
-    for (const angle of [0, 0.7, Math.PI, -1.2]) {
-      expect(sectionCamera(1, 'tablero', 4 / 3, angle)).toEqual(cameraFor(1, 4 / 3))
-    }
-  })
-
-  it('aims at the centre of the section plate, mapped from the atlas', () => {
-    // MESA centre is texture (160, 208): with the plate 8 wide at [5.5, 13.4],
-    // that is x = 2.75 and z = 13.4 + (0.5 - 208 / 512) * 4 = 13.775.
-    const { target } = sectionCamera(0, 'mesa', 4 / 3, 0)
-
-    expect(target.x).toBeCloseTo(2.75, 9)
-    expect(target.y).toBeCloseTo(BOARD_TOP, 9)
-    expect(target.z).toBeCloseTo(13.775, 9)
-  })
-
-  it('aims each section at its own plate', () => {
-    const mesa = sectionCamera(0, 'mesa', 4 / 3, 0).target
-    const cartera = sectionCamera(0, 'cartera', 4 / 3, 0).target
-
-    expect(cartera.x).toBeCloseTo(5.25, 9)
-    expect(cartera.x).not.toBeCloseTo(mesa.x, 3)
-  })
-
-  it('carries the section with the turn of the board', () => {
-    const quarter = sectionCamera(0, 'cartera', 4 / 3, Math.PI / 2).target
-
-    expect(quarter.x).toBeCloseTo(13.775, 9)
-    expect(quarter.z).toBeCloseTo(5.75, 9)
-  })
-
-  it('frames the whole section inside the frame at every aspect', () => {
-    for (const aspect of [0.45, 0.62, 1, 1.33, 1.78, 2.4]) {
-      for (const pane of ['mesa', 'cartera'] as const) {
-        const placed = sectionCamera(0, pane, aspect, 0)
-        for (const corner of sectionCorners(rectOf(pane), 0)) {
-          expect([aspect, pane, insidePlacedFrame(placed, aspect, corner)]).toEqual([
-            aspect,
-            pane,
-            true,
-          ])
-        }
-      }
-    }
-  })
-
-  it('stands outside the table, above its section, looking down at it', () => {
-    for (const pane of ['mesa', 'cartera'] as const) {
-      const placed = sectionCamera(0, pane, 4 / 3, 0)
-      const targetOut = Math.hypot(placed.target.x - BOARD_CENTER.x, placed.target.z - BOARD_CENTER.z)
-      const cameraOut = Math.hypot(placed.position.x - BOARD_CENTER.x, placed.position.z - BOARD_CENTER.z)
-
-      expect(placed.position.y).toBeGreaterThan(placed.target.y)
-      expect(placed.rotation.x).toBeLessThan(0)
-      expect(cameraOut).toBeGreaterThan(targetOut)
     }
   })
 })

@@ -9,15 +9,15 @@
  */
 
 export const HUD_PALETTE = {
-  paper: '#fff6df',
-  panel: '#fffbea',
+  paper: '#fdeecb',
+  panel: '#fff3d9',
   ink: '#3a2412',
   inkSoft: '#6b4e30',
-  red: '#e23b2e',
+  red: '#dc3124',
   orange: '#ff9f1c',
   gold: '#ffc93c',
-  green: '#3bb54a',
-  blue: '#3f7ae0',
+  green: '#2fbe48',
+  blue: '#3d63e6',
   white: '#ffffff',
   shadow: 'rgba(0, 0, 0, 0.28)',
   disabled: '#b9ad9a',

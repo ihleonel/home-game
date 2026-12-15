@@ -11,7 +11,7 @@
 
 import type { MatchState } from '../../registry'
 import { PANEL_OWNED_ACTIONS, PROPERTY_ACTIONS, optionLabel } from '../actions'
-import { buildConsole } from '../console'
+import { sectionSurface } from '../console'
 import { formatMoney, initialOf, seatIndexOf, seatName, seatTone } from '../display'
 import { PANES } from '../panes'
 import type { MonopolyPane } from '../panes'
@@ -134,9 +134,7 @@ export function buildHud(input: HudGameInput): HudScreen {
   }
 
   if (pane !== 'tablero') {
-    const plate = buildConsole(match, null, pane, busy).surfaces.find(
-      (surface) => surface.id === 'pane',
-    )
+    const plate = sectionSurface(match, pane)
     const lines = plate?.lines.map((line) => line.text) ?? []
     // The overlay owns the middle of the screen: the bubble and the action
     // buttons step aside so nothing covers the panel.
@@ -166,7 +164,7 @@ export function buildHud(input: HudGameInput): HudScreen {
             kind: 'button',
             rect: primaryRect,
             text: 'Esperá tu turno',
-            role: 'title',
+            role: 'body',
             fill: HUD_PALETTE.gold,
             enabled: false,
             icon: 'dice',

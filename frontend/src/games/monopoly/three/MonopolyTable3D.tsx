@@ -32,7 +32,7 @@ import { buildHud, pressedHud } from '../hud/hud'
 import { bounceCurve, popupRise } from '../hud/hudMotion'
 import type { HudPress } from '../hud/hud'
 import { buildHudDialog, dialogPress } from '../hud/hudDialog'
-import { hudAt, hudFrame } from '../hud/hudSurface'
+import { hudAt, hudFrame, hudPoint } from '../hud/hudSurface'
 import { hudTexture } from '../hud/hudTexture'
 import { CityScenery } from './Scenery3D'
 import { BOARD_TOP, SLAB_THICKNESS } from './consolePlace'
@@ -42,7 +42,6 @@ import type { MonopolyDecks, MonopolyPlayer, MonopolyView } from '../view'
 import {
   BOARD_CENTER,
   isoCamera,
-  sectionCamera,
   cellCenter,
   centrePrintRotation,
   dragTurnRadians,
@@ -417,17 +416,7 @@ function useDragToTurn({
  * and its projection matrix is right by construction instead of by remembering
  * to update it.
  */
-function SeatCamera({
-  seat,
-  pane,
-  angle,
-  children,
-}: {
-  seat: number
-  pane: MonopolyPane
-  angle: number
-  children?: ReactNode
-}) {
+function SeatCamera({ children }: { children?: ReactNode }) {
   // The frame's own shape decides the field of view (W6): a square phone frame
   // needs a wider one or the seat's corner falls off the bottom. The section
   // decides what is framed: the board for its own tab, the console plate for
@@ -435,13 +424,13 @@ function SeatCamera({
   const size = useThree((state) => state.size)
   const aspect = size.height === 0 ? 4 / 3 : size.width / size.height
   // S1 of monopoly-go-look: the board reads from the fixed isometric frame;
-  // the other two sections keep their framed plate until the HUD replaces them.
-  const placed = pane === 'tablero' ? isoCamera(aspect) : sectionCamera(seat, pane, aspect, angle)
+  // the section overlays live in screen space, so the camera never leaves it.
+  const placed = isoCamera(aspect)
   return (
     <PerspectiveCamera
       far={200}
       fov={placed.fov}
-      key={`section:${pane}:${seat}:${Math.round(aspect * 100)}`}
+      key={`iso:${Math.round(aspect * 100)}`}
       makeDefault
       near={0.1}
       position={[placed.position.x, placed.position.y, placed.position.z]}
@@ -554,7 +543,10 @@ function HudOverlay({
       frustumCulled={false}
       onClick={(event) => {
         if (event.uv === undefined) return
-        const point = { x: event.uv.x * frame.width, y: (1 - event.uv.y) * frame.height }
+        const point = hudPoint(
+          { x: event.uv.x * size.width, y: (1 - event.uv.y) * size.height },
+          size,
+        )
         if (dialog !== null) {
           const actionId = dialogPress(dialog, point)
           if (actionId !== null) {
@@ -1118,7 +1110,6 @@ export function MonopolyTable3D({
   onSelect,
   angle = 0,
   onTurnBy,
-  active = true,
   busy = false,
   pane = 'tablero',
   onViewChange,
@@ -1135,7 +1126,7 @@ export function MonopolyTable3D({
   onSelect: (index: number) => void
   /** The section on screen: the camera frames it and the tabs print it (S5). */
   pane?: MonopolyPane
-  /** Opens another section when its printed tab is pressed. */
+  /** Opens another section when its HUD tab is pressed. */
   onViewChange?: (next: MonopolyPane) => void
   /** Whether a submission is in flight, which greys every action row. */
   busy?: boolean
@@ -1163,15 +1154,6 @@ export function MonopolyTable3D({
   angle?: number
   /** Adds the radians a drag turned the table by, committed on release (X7). */
   onTurnBy?: (radians: number) => void
-  /**
-   * Whether the board tab is the one on screen (S11).
-   *
-   * The three views live in the DOM at once, so an inactive tab would otherwise
-   * keep a renderer alive behind a ``hidden`` panel. ``never`` stops the loop
-   * without tearing the scene down, so coming back does not rebuild forty
-   * textures.
-   */
-  active?: boolean
 }) {
   const reduced = usePrefersReducedMotion()
   // The automatic turn (X11): what the board faces on its own, whether it is still
@@ -1243,14 +1225,14 @@ export function MonopolyTable3D({
       */}
       <Canvas
         dpr={[1, 2]}
-        frameloop={active ? 'demand' : 'never'}
+        frameloop="demand" 
         gl={{ antialias: true }}
         shadows
       >
         {/* The reference photograph is a board on a pale surface: the wood is
             gone, and the background is white so the board is the object. */}
         <color args={['#ffffff']} attach="background" />
-        <SeatCamera angle={angle} pane={pane} seat={seat}>
+        <SeatCamera>
           <HudOverlay
             busy={busy}
             cash={cash}

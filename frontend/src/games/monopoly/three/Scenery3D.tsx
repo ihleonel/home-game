@@ -5,7 +5,7 @@
  * layout is pure data in ``scenery.ts``.
  */
 
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { CanvasTexture } from 'three'
 import { GRID_SIZE } from '../grid'
 import { sceneryLayout } from '../scenery'
@@ -35,6 +35,7 @@ function windowTexture(): CanvasTexture {
 export function CityScenery() {
   const layout = useMemo(() => sceneryLayout(), [])
   const windows = useMemo(() => windowTexture(), [])
+  useEffect(() => () => windows.dispose(), [windows])
   const centre = GRID_SIZE / 2
   return (
     <group>
