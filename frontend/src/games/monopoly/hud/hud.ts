@@ -442,6 +442,25 @@ export function buildHud(input: HudGameInput): HudScreen {
 }
 
 /**
+ * Whether an action and value are among the ones the current view offers.
+ *
+ * The HUD screen is a snapshot: a double tap, or a tap arriving before the
+ * next poll repaints it, can ask for an action (or an offer option) the server
+ * has already resolved, and submitting it earns a rejected play. The dispatch
+ * checks this guard first and drops the stale press instead.
+ */
+export function commandOffered(
+  view: MonopolyView,
+  name: string,
+  value: string | null,
+): boolean {
+  const action = view.actions.find((candidate) => candidate.name === name)
+  if (action === undefined) return false
+  if (action.options.length === 0) return value === null
+  return value !== null && action.options.includes(value)
+}
+
+/**
  * What a press on the HUD asks for, or ``null``.
  *
  * Tabs switch the open section; a press on a command button keeps the same id

@@ -7,7 +7,7 @@ import type { MatchState } from '../../registry'
 import { PANES } from '../panes'
 import { HUD_PALETTE } from './hudTokens'
 import { HUD_SCREEN, hudFrame, hudPoint } from './hudSurface'
-import { buildHud, pressedHud } from './hud'
+import { buildHud, commandOffered, pressedHud } from './hud'
 import type { HudElement, HudScreen } from './hudSurface'
 import type { MonopolyAction, MonopolyPlayer, MonopolyView } from '../view'
 
@@ -440,5 +440,23 @@ describe('the HUD frame follows the canvas aspect', () => {
       x: frame.width / 2,
       y: frame.height / 2,
     })
+  })
+})
+
+describe('commandOffered, the guard before submitting an action', () => {
+  it('accepts only the actions and options the current view offers', () => {
+    const view = matchWith({
+      actions: [
+        { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+        { name: 'pay_income_tax', prompt: 'Elegí impuesto', options: ['percent'], freeform: false },
+      ],
+    }).view
+
+    expect(commandOffered(view, 'roll', null)).toBe(true)
+    expect(commandOffered(view, 'pay_income_tax', 'percent')).toBe(true)
+    expect(commandOffered(view, 'pay_income_tax', 'flat')).toBe(false)
+    expect(commandOffered(view, 'pay_income_tax', null)).toBe(false)
+    expect(commandOffered(view, 'roll', 'x')).toBe(false)
+    expect(commandOffered(view, 'buy', null)).toBe(false)
   })
 })

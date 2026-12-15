@@ -28,7 +28,7 @@ import { buildingColour } from '../scenery'
 import { HUD_PALETTE } from '../hud/hudTokens'
 import { badgeTexture } from './badgeTexture'
 import { formatMoney } from '../display'
-import { buildHud, pressedHud } from '../hud/hud'
+import { buildHud, commandOffered, pressedHud } from '../hud/hud'
 import { bounceCurve, popupRise } from '../hud/hudMotion'
 import type { HudPress } from '../hud/hud'
 import { buildHudDialog, dialogPress } from '../hud/hudDialog'
@@ -1271,7 +1271,9 @@ export function MonopolyTable3D({
       }
       if (tradePress.kind === 'send') {
         const composed = composeTradeValue(trade)
-        if (composed !== null) onAction?.('propose', composed)
+        if (composed !== null && commandOffered(match.view, 'propose', null)) {
+          onAction?.('propose', composed)
+        }
         return
       }
       if (tradePress.kind === 'cash') {
@@ -1284,8 +1286,10 @@ export function MonopolyTable3D({
       return
     }
     const at = actionId.indexOf(':')
-    if (at === -1) onAction?.(actionId, null)
-    else onAction?.(actionId.slice(0, at), actionId.slice(at + 1))
+    const name = at === -1 ? actionId : actionId.slice(0, at)
+    const value = at === -1 ? null : actionId.slice(at + 1)
+    if (!commandOffered(match.view, name, value)) return
+    onAction?.(name, value)
   }
 
   return (
@@ -1329,6 +1333,9 @@ export function MonopolyTable3D({
                 onTradeOpenChange?.(true)
                 return
               }
+              // A stale press (double tap, or a screen from before the last
+              // poll) is dropped instead of earning a rejected play.
+              if (!commandOffered(match.view, press.name, press.value)) return
               onAction?.(press.name, press.value)
             }}
             onDialogAction={handleDialogAction}
