@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { RecordingContext } from '../three/recordingContext'
 import { paintElement, paintHudScreen } from './hudInk'
+import type { HudIcon } from './hudSurface'
 import { HUD_PALETTE, HUD_TEXT } from './hudTokens'
 import type { HudElement } from './hudSurface'
 
@@ -78,6 +79,26 @@ describe('paintElement, one HUD piece', () => {
     const pressed = paint({ ...ROLL, pressOffset: 6 }).of('fillText')[0].args[1]
 
     expect(pressed).toBe(still + 6)
+  })
+
+  it('draws every icon the model can name, without writing text', () => {
+    const icons: HudIcon[] = [
+      'coin',
+      'dice',
+      'board',
+      'wallet',
+      'table',
+      'build',
+      'cards',
+      'shop',
+      'quests',
+      'close',
+    ]
+    for (const icon of icons) {
+      const ctx = paint({ id: icon, kind: 'icon', icon, rect: { x: 0, y: 0, width: 64, height: 64 } })
+      expect([icon, ctx.of('fill').length + ctx.of('stroke').length > 0]).toEqual([icon, true])
+      expect([icon, ctx.of('fillText').length]).toEqual([icon, 0])
+    }
   })
 
   it('paints every element of the screen in the order the model lists them', () => {
