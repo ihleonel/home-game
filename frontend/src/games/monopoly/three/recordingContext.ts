@@ -166,6 +166,16 @@ export class RecordingContext {
     )
   }
 
+  strokeText(text: string, x: number, y: number, maxWidth?: number): void {
+    this.push(
+      'strokeText',
+      maxWidth === undefined ? [x, y] : [x, y, maxWidth],
+      text,
+      this.strokeStyle,
+      this.font,
+    )
+  }
+
   measureText(text: string): TextMetrics {
     return { width: text.length * fontSize(this.font) * CHAR_WIDTH } as TextMetrics
   }
