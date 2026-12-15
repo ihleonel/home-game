@@ -306,6 +306,41 @@ describe('buildHud, the game screen', () => {
     expect(element(proposer, 'withdraw:1')).toMatchObject({ text: 'Retirar' })
   })
 
+  it('prints the tapped space card on the board tab, capped like the console', () => {
+    const screen = buildHud({ match: matchWith(), pane: 'tablero', busy: false, selected: 1 })
+    const card = element(screen, 'hud:detail')
+
+    expect(card?.kind).toBe('panel')
+    expect(card?.lines?.[0]).toBe('Avenida Mediterráneo')
+    expect(card?.lines).toContain('Precio: $60')
+    expect(card?.lines).toHaveLength(6)
+    expect(card?.lines?.[5]).toBe('…')
+    expect(
+      element(buildHud({ match: matchWith(), pane: 'tablero', busy: false }), 'hud:detail'),
+    ).toBeUndefined()
+    expect(
+      element(
+        buildHud({ match: matchWith(), pane: 'cartera', busy: false, selected: 1 }),
+        'hud:detail',
+      ),
+    ).toBeUndefined()
+  })
+
+  it('announces the winner instead of the turn bubble when the match is finished', () => {
+    const own = screenOf(matchWith({ finished: true, winner: 'seat-0' }))
+    expect(element(own, 'hud:winner')?.text).toBe('Has ganado la partida.')
+    expect(element(own, 'hud:turn')).toBeUndefined()
+
+    const other = screenOf(matchWith({ finished: true, winner: 'seat-1' }))
+    expect(element(other, 'hud:winner')?.text).toBe('Ha ganado Beto.')
+
+    const abandoned = screenOf(
+      matchWith({ finished: true, winner: 'seat-0', ended_by_abandon: true }),
+    )
+    expect(element(abandoned, 'hud:winner')).toBeUndefined()
+    expect(element(abandoned, 'hud:turn')).toBeDefined()
+  })
+
   it('prints the open section overlay from the console model and steps the board HUD aside', () => {
     const actions: MonopolyAction[] = [
       { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },

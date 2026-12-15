@@ -458,6 +458,27 @@ function tabs(pane: MonopolyPane): Surface {
 }
 
 /**
+ * The tapped space's card, or ``null`` when nothing is tapped: the same plate
+ * the console model carries, read by the HUD's detail card.
+ */
+export function detailSurface(
+  match: MatchState<MonopolyView>,
+  selected: number | null,
+): Surface | null {
+  return selected === null ? null : detail(match, selected)
+}
+
+/**
+ * The closing sentence of a finished match, shared by the HUD banner and the
+ * accessible mirror so both announce the result with one voice.
+ */
+export function winnerLine(view: MonopolyView, match: MatchState<MonopolyView>): string {
+  if (!view.winner) return 'La partida ha terminado.'
+  if (view.winner === view.you) return 'Has ganado la partida.'
+  return `Ha ganado ${seatName(match, view.winner)}.`
+}
+
+/**
  * The section plate the HUD overlay prints for the open section, or ``null``
  * on the board tab: same content the console model carries, without building
  * the plates no reader uses any more.

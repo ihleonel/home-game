@@ -11,7 +11,7 @@
 
 import type { MatchState } from '../../registry'
 import { PANEL_OWNED_ACTIONS, PROPERTY_ACTIONS, optionLabel } from '../actions'
-import { sectionSurface } from '../console'
+import { detailSurface, sectionSurface, winnerLine } from '../console'
 import { formatMoney, initialOf, seatIndexOf, seatName, seatTone } from '../display'
 import { PANES } from '../panes'
 import type { MonopolyPane } from '../panes'
@@ -32,6 +32,8 @@ export type HudGameInput = {
   popup?: { text: string; rise: number }
   /** Whether the trade modal is open, so its opening button steps aside. */
   tradeOpen?: boolean
+  /** The tapped space, printed as the detail card on the board tab. */
+  selected?: number | null
 }
 
 /** What a press on the HUD asks for. */
@@ -172,20 +174,56 @@ export function buildHud(input: HudGameInput): HudScreen {
     })
   }
   if (pane === 'tablero') {
-    const turnText =
-      view.turn === null
-        ? 'Sin turno'
-        : view.turn === view.you
-          ? '¡Tu turno! · Tirá los dados'
-          : `Turno de ${seatName(match, view.turn)}`
-    elements.push({
-      id: 'hud:turn',
-      kind: 'bubble',
-      rect: { x: 120 * s, y: pad + 164 * s, width: frame.width - 240 * s, height: 150 * s },
-      text: turnText,
-      role: 'title',
-      fill: HUD_PALETTE.panel,
-    })
+    const finished = view.finished && !view.ended_by_abandon && view.winner !== null
+    const bubbleRect = {
+      x: 120 * s,
+      y: pad + 164 * s,
+      width: frame.width - 240 * s,
+      height: 150 * s,
+    }
+    if (finished) {
+      elements.push({
+        id: 'hud:winner',
+        kind: 'bubble',
+        rect: bubbleRect,
+        text: winnerLine(view, match),
+        role: 'title',
+        fill: HUD_PALETTE.gold,
+      })
+    } else {
+      const turnText =
+        view.turn === null
+          ? 'Sin turno'
+          : view.turn === view.you
+            ? '¡Tu turno! · Tirá los dados'
+            : `Turno de ${seatName(match, view.turn)}`
+      elements.push({
+        id: 'hud:turn',
+        kind: 'bubble',
+        rect: bubbleRect,
+        text: turnText,
+        role: 'title',
+        fill: HUD_PALETTE.panel,
+      })
+    }
+    const tapped = detailSurface(match, input.selected ?? null)
+    if (tapped !== null) {
+      const all = tapped.lines.map((line) => line.text)
+      const lines = all.length > 6 ? [...all.slice(0, 5), '…'] : all
+      const cardWidth = 430 * s
+      elements.push({
+        id: 'hud:detail',
+        kind: 'panel',
+        rect: {
+          x: frame.width - 48 * s - cardWidth,
+          y: pad + 326 * s,
+          width: cardWidth,
+          height: (78 + lines.length * 48 + 20) * s,
+        },
+        lines,
+        fill: HUD_PALETTE.panel,
+      })
+    }
   }
 
   if (pane !== 'tablero') {

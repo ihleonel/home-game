@@ -497,6 +497,7 @@ function HudOverlay({
   cash,
   trade,
   tradeOpen,
+  selected,
   onPress,
   onDialogAction,
 }: {
@@ -506,6 +507,7 @@ function HudOverlay({
   cash?: number
   trade: MonopolyTradeDraft
   tradeOpen: boolean
+  selected: number | null
   onPress: (press: HudPress) => void
   onDialogAction: (actionId: string) => void
 }) {
@@ -560,9 +562,9 @@ function HudOverlay({
 
   const popupState = popup === null ? undefined : { text: popup.text, rise }
   const base = useMemo(
-    () => buildHud({ match, pane, busy, cash, frame, popup: popupState, tradeOpen }),
+    () => buildHud({ match, pane, busy, cash, frame, popup: popupState, tradeOpen, selected }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [match, pane, busy, cash, frame, popupState?.text, popupState?.rise, tradeOpen],
+    [match, pane, busy, cash, frame, popupState?.text, popupState?.rise, tradeOpen, selected],
   )
   const dialog = useMemo(
     () => buildHudDialog({ match, trade, tradeOpen, busy, frame }),
@@ -1331,6 +1333,7 @@ export function MonopolyTable3D({
             }}
             onDialogAction={handleDialogAction}
             pane={pane}
+            selected={selected}
             trade={trade}
             tradeOpen={tradeOpen}
           />

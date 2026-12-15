@@ -41,7 +41,7 @@ import {
   toggleIndex,
 } from './trade'
 import type { MonopolyTradeDraft } from './trade'
-import { propertyNames } from './console'
+import { propertyNames, winnerLine } from './console'
 import { OPENING_PANE, PANES, paneForKey, paneWaiting } from './panes'
 import type { MonopolyPane } from './panes'
 import { MonopolyTable3D } from './three/MonopolyTable3D'
@@ -70,12 +70,6 @@ function panePanelId(pane: MonopolyPane): string {
 function offeredOptions(actions: MonopolyAction[], name: string): Set<string> {
   const action = actions.find((candidate) => candidate.name === name)
   return new Set(action ? action.options : [])
-}
-
-function winnerLine(view: MonopolyView, match: MatchState<MonopolyView>): string {
-  if (!view.winner) return 'La partida ha terminado.'
-  if (view.winner === view.you) return 'Has ganado la partida.'
-  return `Ha ganado ${seatName(match, view.winner)}.`
 }
 
 type OwnGroup = {
