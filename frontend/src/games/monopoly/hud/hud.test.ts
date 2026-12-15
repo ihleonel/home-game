@@ -225,7 +225,7 @@ describe('buildHud, the game screen', () => {
     expect(element(screen, 'tab-badge:cartera')).toMatchObject({ text: '1', kind: 'badge' })
   })
 
-  it('flanks the circular primary with the secondary actions and hangs an x1 badge', () => {
+  it('flanks the circular primary with the secondary actions and hangs no invented badge', () => {
     const actions: MonopolyAction[] = [
       { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
       { name: 'build', prompt: 'Construí', options: ['1'], freeform: false },
@@ -236,7 +236,7 @@ describe('buildHud, the game screen', () => {
 
     expect(primary?.circle).toBe(true)
     expect(primary?.rect.width).toBe(primary?.rect.height)
-    expect(element(screen, 'hud:roll-badge')).toMatchObject({ text: 'x1', circle: true })
+    expect(screen.elements.some((entry) => entry.text === 'x1')).toBe(false)
     expect(element(screen, 'build:1')?.fill).toBe(HUD_PALETTE.green)
     expect(element(screen, 'sell:1')?.fill).toBe(HUD_PALETTE.blue)
   })

@@ -346,20 +346,6 @@ export function buildHud(input: HudGameInput): HudScreen {
             circle: true,
           },
     )
-    elements.push({
-      id: 'hud:roll-badge',
-      kind: 'badge',
-      circle: true,
-      rect: {
-        x: primaryRect.x + rollSize * 0.72,
-        y: primaryRect.y - 12 * s,
-        width: 64 * s,
-        height: 64 * s,
-      },
-      text: 'x1',
-      role: 'body',
-      fill: HUD_PALETTE.orange,
-    })
   }
 
   // On a purchase decision the server sends both answers: Rechazar sits on the
