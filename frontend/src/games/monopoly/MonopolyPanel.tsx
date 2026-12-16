@@ -969,7 +969,6 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
         <MonopolyTable3D
           match={match}
           onSelect={setSelected}
-          seat={match.seatIndex ?? 0}
           selected={selected}
           angle={angle}
           onTurnBy={(radians) => setAngle((current) => current + radians)}

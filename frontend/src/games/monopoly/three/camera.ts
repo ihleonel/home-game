@@ -174,6 +174,15 @@ export function seatAzimuth(seatIndex: number): number {
 }
 
 /**
+ * The seat whose corner the fixed isometric camera stands over.
+ *
+ * One camera serves every viewer now, so the automatic turn aims the seat on turn
+ * at this corner and not at the viewer's own: that is where "the front of the
+ * board" is on screen.
+ */
+export const CAMERA_SEAT = 0
+
+/**
  * How far the board has to turn to bring ``point`` towards the seat's camera
  * (X11).
  *

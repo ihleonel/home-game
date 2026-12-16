@@ -39,6 +39,7 @@ import type { MatchState } from '../../registry'
 import type { MonopolyDecks, MonopolyPlayer, MonopolyView } from '../view'
 import {
   BOARD_CENTER,
+  CAMERA_SEAT,
   isoCamera,
   cellCenter,
   centrePrintRotation,
@@ -179,16 +180,16 @@ function FollowTurn({
     const player = latest.current.view.players.find((candidate) => candidate.seat === turn)
     if (player === undefined) return
     followPointRef.current = cellCenter(player.position)
-    // The camera now follows the piece itself (go-look follow change); the table
-    // stays as the player left it instead of turning on its own.
-    autoRef.current = false
+    // A turn starting brings that player's piece towards the camera, which is the
+    // whole point of the automatic turn now that the camera itself stays put.
+    autoRef.current = true
     invalidate()
   }, [turn, invalidate, followPointRef, autoRef])
 
   // A throw makes the table follow the piece while it walks; the walk publishes
   // where the piece is (``Tokens``).
   useEffect(() => {
-    autoRef.current = false
+    autoRef.current = true
     invalidate()
   }, [roll, invalidate, autoRef])
 
@@ -238,7 +239,6 @@ function TurningBoard({
   dragging,
   followPointRef,
   onSettle,
-  seat,
   visualAngleRef,
   children,
 }: {
@@ -249,7 +249,6 @@ function TurningBoard({
   dragging: boolean
   followPointRef: RefObject<Point3 | null>
   onSettle: (angle: number) => void
-  seat: number
   visualAngleRef: RefObject<number>
   children: ReactNode
 }) {
@@ -271,7 +270,7 @@ function TurningBoard({
       desired = (dragBaseRef.current ?? angle) + dragOffset.current
     } else if (autoRef.current && followPointRef.current !== null) {
       // The short way round, from where the eye already is.
-      desired = nearestTurn(turnToFace(seat, followPointRef.current), node.rotation.y)
+      desired = nearestTurn(turnToFace(CAMERA_SEAT, followPointRef.current), node.rotation.y)
     }
     const remaining = desired - node.rotation.y
     if (!dragging && Math.abs(remaining) < 0.002) {
@@ -935,12 +934,10 @@ function BoardLogo() {
 }
 
 function BoardCentre({
-  seat,
   decks,
   turn,
   roll,
 }: {
-  seat: number
   decks: MonopolyDecks | null
   turn: string | null
   roll: readonly number[] | null
@@ -950,7 +947,7 @@ function BoardCentre({
   return (
     <group
       position={[BOARD_CENTER.x, BOARD_TOP, BOARD_CENTER.z]}
-      rotation={[0, centrePrintRotation(seat), 0]}
+      rotation={[0, centrePrintRotation(CAMERA_SEAT), 0]}
     >
       <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[CENTRE_FACE.width, CENTRE_FACE.depth]} />
@@ -980,14 +977,12 @@ function BoardCentre({
  */
 export function MonopolyTable3D({
   match,
-  seat,
   selected,
   onSelect,
   angle = 0,
   onTurnBy,
 }: {
   match: MatchState<MonopolyView>
-  seat: number
   selected: number | null
   onSelect: (index: number) => void
   /**
@@ -1085,7 +1080,6 @@ export function MonopolyTable3D({
           dragging={turning.dragging}
           followPointRef={followPointRef}
           onSettle={settle}
-          seat={seat}
           visualAngleRef={visualAngleRef}
         >
           <BoardSlab />
@@ -1097,7 +1091,6 @@ export function MonopolyTable3D({
           <BoardCentre
             decks={match.view.decks}
             roll={match.view.last_roll}
-            seat={seat}
             turn={match.view.turn}
           />
         </TurningBoard>

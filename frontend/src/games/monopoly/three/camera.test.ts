@@ -3,6 +3,8 @@ import { BOARD_SIZE } from '../board'
 import { GRID_SIZE } from '../grid'
 import {
   BOARD_CENTER,
+  CAMERA_SEAT,
+  ISO_AZIMUTH_DEGREES,
   MAX_FOV,
   MIN_FOV,
   QUARTER_TURN,
@@ -427,6 +429,11 @@ describe('turning a point with the table', () => {
 })
 
 describe('the fixed isometric camera', () => {
+  it('stands over the corner of the seat an automatic turn faces', () => {
+    const azimuth = (ISO_AZIMUTH_DEGREES * Math.PI) / 180
+    expect(seatAzimuth(CAMERA_SEAT)).toBeCloseTo(azimuth, 6)
+  })
+
   function insideIso(aspect: number, point: Point3): boolean {
     const { position, target, fov } = isoCamera(aspect)
     const forward = {
