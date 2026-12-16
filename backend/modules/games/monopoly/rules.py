@@ -760,7 +760,7 @@ def _phase_specs(state: Mapping, seat: str) -> tuple[ActionSpec, ...]:
                 specs.append(
                     ActionSpec(
                         name=ACTION_BUY,
-                        prompt=f'Comprá {board.space_at(index).name} por ${price}.',
+                        prompt='Comprar',
                     )
                 )
             specs.append(ActionSpec(name=ACTION_DECLINE, prompt='No Comprar'))
