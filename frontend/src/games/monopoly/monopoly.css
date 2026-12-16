@@ -101,9 +101,10 @@
    small and the 3D piece too far, so the reference gets one place outside every
    pane -- above the tab strip -- and it sticks to the top of the screen, which
    keeps it one glance away at any scroll position. The tone never travels
-   alone: the swatch prints the seat's initial and the name is written beside
-   it, so colour is one cue of three. A seat the roster cannot name keeps the
-   neutral swatch and loses only the tone. */
+   alone: the swatch carries the piece the player chose and the name is written
+   beside it, so colour is one cue of three. The tone paints the swatch's rim,
+   not its paper. A seat the roster cannot name keeps the neutral rim and loses
+   only the tone. */
 .monopoly-seat-identity {
   position: sticky;
   top: 0.5rem;
@@ -124,21 +125,31 @@
   box-shadow: 0 0.2rem 0.6rem rgb(36 31 46 / 12%);
 }
 
-/* The same shape the players list paints, one size up: the chip is the one
-   place the player reads their own tone from, so it is the one place where the
-   swatch is allowed to be bigger than the legend's. */
+/* A token chip, the same shape the board's pieces print on: a small rounded
+   square of paper with a rim. The rim takes the seat's tone (inline), so the
+   tone reads without filling the paper the silhouette sits on. The box is the
+   size it always was; border-box keeps the rim inside it. */
 .monopoly-seat-identity-swatch {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: 1.6rem;
   height: 1.6rem;
-  border-radius: 50%;
-  background: var(--monopoly-ink-soft);
-  color: var(--monopoly-brand-ink);
-  font-size: 0.85rem;
-  font-weight: 800;
-  line-height: 1;
+  padding: 0.2rem;
+  border: 0.18rem solid var(--monopoly-ink-soft);
+  border-radius: 0.35rem;
+  background: #fbf9f3;
+  line-height: 0;
+}
+
+/* The silhouette, the same ink the board's tokens print. It fills the swatch's
+   inner box, and the figure's own 0..100 box keeps it centred in that box. */
+.monopoly-marker {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #0d0b10;
 }
 
 .monopoly-seat-identity-name {

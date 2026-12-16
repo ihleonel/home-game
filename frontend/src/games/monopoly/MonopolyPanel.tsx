@@ -26,6 +26,7 @@ import {
 } from './display'
 import type { CashMotion } from './cashMotion'
 import { cashAnnouncement, cashDuration, planCashMotion, shownAmount } from './cashMotion'
+import { MarkerFigure } from './MarkerFigure'
 import { MonopolyBoard } from './MonopolyBoard'
 import { MonopolyTableCentre } from './MonopolyTableCentre'
 import {
@@ -1244,6 +1245,12 @@ export function MonopolyPanelLayout({
   // the tone, exactly as the owner badge on the board does.
   const ownName = typeof view.you === 'string' ? seatName(match, view.you) : null
   const ownTone = typeof view.you === 'string' ? seatTone(seatIndexOf(match.roster, view.you)) : null
+  // The piece the viewer chose in the room, read from the same roster entry as
+  // the name. Empty when the roster does not name the seat (the neutral piece).
+  const ownMarker =
+    typeof view.you === 'string'
+      ? (match.roster.find((entry) => entry.seat_id === view.you)?.game_marker ?? '')
+      : ''
   const canPropose = view.actions.some((action) => action.name === 'propose')
   const genericActions = view.actions.filter(
     (action) => !PANEL_OWNED_ACTIONS.has(action.name),
@@ -1349,7 +1356,7 @@ export function MonopolyPanelLayout({
         whose. This chip sits outside every pane and above the tab strip, and it
         sticks to the top of the screen, so switching view -- or scrolling the
         board -- never takes the reference away. The tone is never alone: the
-        swatch prints the seat's initial and the name is written beside it.
+        swatch prints the seat's chosen piece and the name is written beside it.
 
         It follows the rule the action bar already follows: what a view change
         must not take away stays outside the panes.
@@ -1365,9 +1372,9 @@ export function MonopolyPanelLayout({
             <span
               aria-hidden="true"
               className="monopoly-seat-identity-swatch"
-              style={ownTone === null ? undefined : { background: ownTone }}
+              style={ownTone === null ? undefined : { borderColor: ownTone }}
             >
-              {initialOf(ownName)}
+              <MarkerFigure marker={ownMarker} />
             </span>
             <span className="monopoly-seat-identity-name">{ownName}</span>
             {cashAmount(own, capital)}

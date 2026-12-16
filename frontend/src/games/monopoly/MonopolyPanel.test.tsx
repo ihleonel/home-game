@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { MatchSeatRosterEntry } from '../matchRoster'
 import type { MatchState } from '../registry'
 import { BOARD } from './board'
+import { inkPath } from './figurePath'
 import { SEAT_TONES } from './display'
 import { MonopolyPanel, MonopolyPanelLayout } from './MonopolyPanel'
 import type { CapitalStrip } from './MonopolyPanel'
@@ -984,7 +985,23 @@ describe('the viewer\'s own seat colour', () => {
     )
   }
 
-  it('keeps the viewer\'s tone, initial and name on screen whichever view is open', () => {
+  it('shows the viewer\'s own piece in the chip, not the initial of the name', () => {
+    // The chip is the one place the player reads their own identity from, and
+    // the piece they chose is that identity. The initial stays on the board and
+    // in the players list; the chip swaps it for the silhouette on the token.
+    const ana = paintedChips(view())[0]
+    const markup = renderToStaticMarkup(ana)
+
+    expect(markup).toMatch(/<svg[^>]*class="monopoly-marker"/)
+    expect(markup).toContain(`d="${inkPath('sombrero')}"`)
+    expect(markup).not.toMatch(/monopoly-seat-identity-swatch[^>]*>A<\/span>/)
+    expect(markup).toMatch(/monopoly-seat-identity-name[^>]*>Ana<\/span>/)
+
+    const beto = renderToStaticMarkup(paintedChips(view({ you: 'seat-1' }))[0])
+    expect(beto).toContain(`d="${inkPath('perro')}"`)
+  })
+
+  it('keeps the viewer\'s tone, marker and name on screen whichever view is open', () => {
     // The board, the wallet and the table each print a different set of facts,
     // and the players list -- the only other place a seat's tone is spelled out
     // as a legend -- lives in one view of three. Changing view is exactly when
@@ -1000,16 +1017,17 @@ describe('the viewer\'s own seat colour', () => {
       // over the swatch is what made the panel read as a data sheet, the same
       // reason the wallet dropped the word "Capital" over its number.
       expect(markup).not.toContain('Tu color')
-      expect(markup).toContain(`background:${SEAT_TONES[0]}`)
-      expect(markup).toMatch(/monopoly-seat-identity-swatch[^>]*>A<\/span>/)
+      expect(markup).toContain(`border-color:${SEAT_TONES[0]}`)
+      expect(markup).toMatch(/<svg[^>]*class="monopoly-marker"/)
       expect(markup).toMatch(/monopoly-seat-identity-name[^>]*>Ana<\/span>/)
     }
   })
 
-  it('keeps the initial and drops only the tone for a seat the roster cannot name', () => {
+  it('keeps the marker and drops only the tone for a seat the roster cannot name', () => {
     // The tone is presentation keyed on the roster index, so a seat the roster
-    // does not name keeps its place -- name and initial -- and loses only the
-    // colour, exactly as the board's owner badge does.
+    // does not name keeps its place -- name and piece -- and loses only the
+    // colour, exactly as the board's owner badge does. With no marker on the
+    // roster the piece is the neutral counter.
     const rawView = view()
     const unnamed = { ...matchFor(rawView), roster: [] }
     const page = renderToStaticMarkup(
@@ -1018,17 +1036,21 @@ describe('the viewer\'s own seat colour', () => {
 
     expect(page).toContain('monopoly-seat-identity-swatch')
     expect(page).not.toContain('monopoly-seat-identity-swatch" style=')
-    expect(page).toMatch(/monopoly-seat-identity-swatch[^>]*>J<\/span>/)
+    expect(page).toMatch(/<svg[^>]*class="monopoly-marker"/)
+    expect(page).toContain(`d="${inkPath('ficha')}"`)
+    expect(page).not.toMatch(/monopoly-seat-identity-swatch[^>]*>J<\/span>/)
     expect(page).toContain('Jugador')
   })
 
-  it('claims no colour for a spectator, who has no seat to colour', () => {
+  it('claims no colour and no piece for a spectator, who has no seat', () => {
     const page = panelMarkup(view({ you: undefined }))
 
     expect(paintedChips(view({ you: undefined }))).toHaveLength(1)
     expect(page).toContain('monopoly-seat-identity')
     expect(page).toContain('Espectador')
-    expect(page).not.toContain('monopoly-seat-identity-swatch')  })
+    expect(page).not.toContain('monopoly-seat-identity-swatch')
+    expect(page).not.toContain('monopoly-marker')
+  })
 })
 
 describe('the monopoly negotiation panel', () => {
@@ -1796,8 +1818,8 @@ describe('the capital beside the seats', () => {
       expect(markup).not.toContain('Tu color')
       expect(markup).toContain('Ana')
       expect(markup).toContain('$1.500')
-      // The tone is never the only cue: the swatch prints the initial too.
-      expect(markup).toMatch(/monopoly-seat-identity-swatch[^>]*>A<\/span>/)
+      // The tone is never the only cue: the swatch carries the piece too.
+      expect(markup).toMatch(/<svg[^>]*class="monopoly-marker"/)
     }
   })
 
