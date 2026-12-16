@@ -35,6 +35,7 @@ import { buildHudDialog, dialogPress } from '../hud/hudDialog'
 import { hudAt, hudFrame, hudPoint } from '../hud/hudSurface'
 import { hudTexture } from '../hud/hudTexture'
 import { CityScenery } from './Scenery3D'
+import { paintsCanvasHud } from './canvasHud'
 import { plaqueTexture } from './plaqueTexture'
 import { BOARD_TOP, SLAB_THICKNESS } from './consolePlace'
 
@@ -1319,31 +1320,33 @@ export function MonopolyTable3D({
           reduced={reduced}
           turnRef={followPointRef}
         >
-          <HudOverlay
-            busy={busy}
-            cash={cash}
-            match={match}
-            onPress={(press) => {
-              if (press === null) return
-              if (press.kind === 'pane') {
-                onViewChange?.(press.pane)
-                return
-              }
-              if (press.name === 'trade' && press.value === 'open') {
-                onTradeOpenChange?.(true)
-                return
-              }
-              // A stale press (double tap, or a screen from before the last
-              // poll) is dropped instead of earning a rejected play.
-              if (!commandOffered(match.view, press.name, press.value)) return
-              onAction?.(press.name, press.value)
-            }}
-            onDialogAction={handleDialogAction}
-            pane={pane}
-            selected={selected}
-            trade={trade}
-            tradeOpen={tradeOpen}
-          />
+          {paintsCanvasHud(match.view) && (
+            <HudOverlay
+              busy={busy}
+              cash={cash}
+              match={match}
+              onPress={(press) => {
+                if (press === null) return
+                if (press.kind === 'pane') {
+                  onViewChange?.(press.pane)
+                  return
+                }
+                if (press.name === 'trade' && press.value === 'open') {
+                  onTradeOpenChange?.(true)
+                  return
+                }
+                // A stale press (double tap, or a screen from before the last
+                // poll) is dropped instead of earning a rejected play.
+                if (!commandOffered(match.view, press.name, press.value)) return
+                onAction?.(press.name, press.value)
+              }}
+              onDialogAction={handleDialogAction}
+              pane={pane}
+              selected={selected}
+              trade={trade}
+              tradeOpen={tradeOpen}
+            />
+          )}
         </SeatCamera>
         <FollowTurn
           angle={angle}
