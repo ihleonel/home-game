@@ -1182,30 +1182,44 @@ function RollHistory({
         {view.rolls.length === 0 ? (
           <p className="monopoly-rolls-empty">Todavía no se tiraron los dados.</p>
         ) : (
-          <ol aria-label="Tiradas de la partida" className="monopoly-rolls-list">
-            {view.rolls.map((roll) => {
-              const tone = seatTone(seatIndexOf(match.roster, roll.seat))
-              return (
-                <li className="monopoly-throw" key={roll.seq}>
-                  <span className="monopoly-throw-seat">
-                    <span
-                      aria-hidden="true"
-                      className="monopoly-throw-swatch"
-                      style={tone === null ? undefined : { background: tone }}
-                    />
-                    {seatName(match, roll.seat)}
-                  </span>
-                  <span className="monopoly-throw-dice">
-                    {`${roll.dice[0]} y ${roll.dice[1]}`}
-                  </span>
-                  <span className="monopoly-throw-total">
-                    {`(${roll.dice[0] + roll.dice[1]})`}
-                  </span>
-                  {roll.doubles && <span className="monopoly-throw-doubles">Dobles</span>}
-                </li>
-              )
-            })}
-          </ol>
+          <table aria-label="Tiradas de la partida" className="monopoly-rolls-table">
+            <thead>
+              <tr className="monopoly-rolls-head">
+                <th className="monopoly-rolls-col-seat" scope="col">Jugador</th>
+                <th className="monopoly-rolls-col-dice" scope="col">Dados</th>
+                <th className="monopoly-rolls-col-total" scope="col">Total</th>
+                <th className="monopoly-rolls-col-doubles" scope="col">Dobles</th>
+              </tr>
+            </thead>
+            <tbody>
+              {view.rolls.map((roll) => {
+                const tone = seatTone(seatIndexOf(match.roster, roll.seat))
+                return (
+                  <tr className="monopoly-throw" key={roll.seq}>
+                    <td className="monopoly-throw-seat-cell">
+                      <span className="monopoly-throw-seat">
+                        <span
+                          aria-hidden="true"
+                          className="monopoly-throw-swatch"
+                          style={tone === null ? undefined : { background: tone }}
+                        />
+                        {seatName(match, roll.seat)}
+                      </span>
+                    </td>
+                    <td className="monopoly-throw-dice">
+                      {`${roll.dice[0]} y ${roll.dice[1]}`}
+                    </td>
+                    <td className="monopoly-throw-total">
+                      {roll.dice[0] + roll.dice[1]}
+                    </td>
+                    <td className="monopoly-throw-doubles-cell">
+                      {roll.doubles && <span className="monopoly-throw-doubles">Dobles</span>}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         )}
       </div>
     </aside>

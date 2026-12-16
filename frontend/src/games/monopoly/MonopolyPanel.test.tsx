@@ -1672,10 +1672,29 @@ describe('the spectator roll history', () => {
     expect(page).toContain('Historial de tiradas')
     expect(page).toContain('Beto')
     expect(page).toContain('4 y 6')
-    expect(page).toContain('(10)')
+    expect(page).toContain('monopoly-throw-total">10<')
     expect(page).toContain('Ana')
     expect(page).toContain('5 y 5')
-    expect(page).toContain('(10)')
+    expect(page).toContain('monopoly-throw-total">10<')
+  })
+
+  it('draws the history as a table with the four named columns', () => {
+    const page = panelMarkup(spectatorView())
+    const head = page.match(/<thead>[\s\S]*?<\/thead>/)?.[0] ?? ''
+    const headers = [...head.matchAll(/<th [^>]*scope="col"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1])
+
+    expect(page).toContain('<table aria-label="Tiradas de la partida" class="monopoly-rolls-table">')
+    expect(page).not.toContain('monopoly-rolls-list')
+    expect(headers).toEqual(['Jugador', 'Dados', 'Total', 'Dobles'])
+    expect(page).toMatch(/<tbody>[\s\S]*<\/tbody>/)
+  })
+
+  it('gives each roll its own tr inside the tbody', () => {
+    const page = panelMarkup(spectatorView())
+    const body = page.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1] ?? ''
+
+    expect(body.match(/<tr class="monopoly-throw"/g)).toHaveLength(2)
+    expect(elementsWithClass(spectatorView(), 'monopoly-throw').every((row) => row.type === 'tr')).toBe(true)
   })
 
   it('marks a double and leaves the rest unmarked', () => {
@@ -1688,7 +1707,18 @@ describe('the spectator roll history', () => {
     expect(marked).toHaveLength(1)
     // The double is the newest throw: the 5 and 5 of the second row.
     expect(marked[0].key).toBe('8')
-    expect(panelMarkup(spectatorView()).match(/Dobles/g)).toHaveLength(1)
+    expect(panelMarkup(spectatorView()).match(/monopoly-throw-doubles"[^>]*>Dobles/g)).toHaveLength(1)
+  })
+
+  it('gives every row a doubles cell, and only the double carries the badge in it', () => {
+    const cells = elementsWithClass(spectatorView(), 'monopoly-throw-doubles-cell')
+
+    expect(cells).toHaveLength(2)
+    expect(cells.every((cell) => cell.type === 'td')).toBe(true)
+    const badged = cells.filter((cell) =>
+      hostElements(cell).some((element) => classesOf(element).includes('monopoly-throw-doubles')),
+    )
+    expect(badged).toHaveLength(1)
   })
 
   it('keys each row by its own seq, so a sliding window never reuses one', () => {
@@ -1701,6 +1731,7 @@ describe('the spectator roll history', () => {
     const page = panelMarkup(spectatorView({ rolls: [] }))
 
     expect(page).toContain('Todavía no se tiraron los dados.')
+    expect(page).not.toContain('monopoly-rolls-table')
     expect(elementsWithClass(spectatorView({ rolls: [] }), 'monopoly-throw')).toHaveLength(0)
   })
 
