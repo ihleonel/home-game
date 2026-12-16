@@ -25,14 +25,11 @@ import type { Group } from 'three'
 import { RoundedBox } from '@react-three/drei'
 import { BOARD, spaceAt } from '../board'
 import { buildingColour } from '../scenery'
-import { badgeTexture } from './badgeTexture'
 import { BOARD_TOP, SLAB_THICKNESS } from './consolePlace'
 
 /** How thick one printed tile stands above the slab, and the face pieces stand on. */
 const CELL_RISE = 0.045
 const CELL_TOP = BOARD_TOP + CELL_RISE
-/** The gold ring that marks whose turn it is (the turn ring under a piece). */
-const TURN_GOLD = '#ffc93c'
 import { GRID_SIZE, spaceSide } from '../grid'
 import type { MatchState } from '../../registry'
 import type { MonopolyPlayer, MonopolyView } from '../view'
@@ -801,23 +798,7 @@ function Tokens({
               else groups.current.set(seat, node)
             }}
           >
-            {seat === match.view.turn && (
-              <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[0.5, 0.065, 12, 32]} />
-                <meshStandardMaterial
-                  color={TURN_GOLD}
-                  emissive={TURN_GOLD}
-                  emissiveIntensity={0.45}
-                  roughness={0.4}
-                />
-              </mesh>
-            )}
             <Figure3D figure={figure} tone={tone} />
-            {seat === match.view.you && (
-              <sprite position={[0, 1.08, 0]} scale={[1.35, 0.5, 1]}>
-                <spriteMaterial depthWrite={false} map={badgeTexture('TU PIEZA')} transparent />
-              </sprite>
-            )}
           </group>
         )
       })}
