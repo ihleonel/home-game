@@ -34,7 +34,6 @@ import type { HudPress } from '../hud/hud'
 import { buildHudDialog, dialogPress } from '../hud/hudDialog'
 import { hudAt, hudFrame, hudPoint } from '../hud/hudSurface'
 import { hudTexture } from '../hud/hudTexture'
-import { CityScenery } from './Scenery3D'
 import { paintsCanvasHud } from './canvasHud'
 import { plaqueTexture } from './plaqueTexture'
 import { BOARD_TOP, SLAB_THICKNESS } from './consolePlace'
@@ -1365,7 +1364,6 @@ export function MonopolyTable3D({
         <directionalLight intensity={0.28} position={[BOARD_CENTER.x - 8, 9, BOARD_CENTER.z - 7]} />
 
         <Table />
-        <CityScenery />
         {/* V3, X3: the printed surface and everything standing on it, turned
             around the board's own centre. The pivot is the two nested groups: a
             rotation in three.js turns around the group's origin, so the outer one

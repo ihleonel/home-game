@@ -162,8 +162,8 @@ The catalog is served from the game registry, so a game exists in HomeGame exact
   to. The table turns by itself towards the piece of the player whose turn starts, follows that piece
   while it walks, and gives the player the hand back the moment they drag it. The match is read from a fixed isometric frame -- the camera looks at the board's middle from the
   +x/+z corner 38 degrees above the table, the same for every seat -- with the board as a rounded
-  3D slab over a low-poly city: a sidewalk band, twelve deterministic blocks with painted windows,
-  trees and lamps. The game's chrome is a screen-space HUD drawn in the same WebGL canvas as a
+  3D slab resting on a plain white surface, and no scenery around it. The game's chrome is a
+  screen-space HUD drawn in the same WebGL canvas as a
   camera-attached quad, laid out in a virtual frame that follows the canvas aspect: the top bar
   carries the seat chip and the animated cash, a bubble names the turn, the gold primary button
   rolls the dice, secondary buttons expand the other offered actions (three plus an ellipsis), the
@@ -171,10 +171,13 @@ The catalog is served from the game registry, so a game exists in HomeGame exact
   and the open section prints as a HUD panel read from the console model. The trade, the open
   auction and the drawn card are HUD modals built from the same pure plate models; the trade's two
   cash fields are real clipped ``<input type="number">`` elements inside the accessible mirror, the
-  HUD paints their value and a press focuses the input for typing and IME. **None of that chrome
-  is visible in HTML**: the tab list, the three panes, the roster, the offers, the trade form, the
-  debt, the action strip and the card dialog all live clipped inside the accessible mirror (1px,
-  ``clip-path: inset(50%)``, never ``display: none``), so the keyboard and the screen reader keep
+  HUD paints their value and a press focuses the input for typing and IME. For the **spectator**
+  none of that chrome is visible in HTML: the tab list, the three panes, the roster, the offers, the
+  trade form, the debt, the action strip and the card dialog all live clipped inside the accessible
+  mirror (1px, ``clip-path: inset(50%)``, never ``display: none``). For a **player with a seat** the
+  canvas HUD is not mounted at all: the same chrome renders as visible HTML in a controls column
+  beside the board -- two columns on wide screens, the controls stacked under the board below 900px
+  -- so the keyboard and the screen reader keep
   the same path -- the forty board buttons, the tablist's arrows and Home/End and every action
   button stay reachable -- and the canvas wraps ``aria-hidden``; without a rendered scene the flat
   board and the panel are still drawn as the fallback the DOM-less suite exercises. **The scene now draws continuously**, because the pieces breathe: a
