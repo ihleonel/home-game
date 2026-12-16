@@ -50,17 +50,11 @@ export function DeedCard({ model, actions, busy, onAction }: DeedCardProps) {
             : `monopoly-deed-band monopoly-deed-band-${band.group}`
         }
         aria-hidden="true"
-      >
-        {band === null ? null : <span className="monopoly-deed-initials">{band.initials}</span>}
-      </div>
+      />
       <div className="monopoly-deed-head">
-        <p className="monopoly-deed-kicker">{model.header}</p>
         <h2 className="monopoly-deed-name" id="monopoly-deed-name">
           {model.name}
         </h2>
-        <p className="monopoly-deed-kind">
-          {band === null ? model.kindLabel : `${model.kindLabel} · ${band.label}`}
-        </p>
         <p className="monopoly-deed-price">
           <span className="monopoly-deed-price-label">Precio</span>
           <span className="monopoly-deed-price-value">{model.price}</span>
@@ -68,7 +62,6 @@ export function DeedCard({ model, actions, busy, onAction }: DeedCardProps) {
       </div>
       {rowsList(model.rows, 'monopoly-deed-rows')}
       {rowsList(model.footer, 'monopoly-deed-footer')}
-      {model.note === null ? null : <p className="monopoly-deed-note">{model.note}</p>}
       {actions.length === 0 ? null : (
         <div className="monopoly-deed-actions">
           {actions.map((action) => (

@@ -1579,31 +1579,11 @@
 .monopoly-deed-band-green { background: #1fb25a; }
 .monopoly-deed-band-dark_blue { background: #0072bb; }
 
-/* The initials sit on a light pill so they read on every group colour. */
-.monopoly-deed-initials {
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 88%);
-  color: var(--monopoly-ink);
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-}
-
 .monopoly-deed-head {
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
   padding: 0.5rem 0.75rem 0.3rem;
-}
-
-.monopoly-deed-kicker {
-  margin: 0;
-  color: var(--monopoly-brand);
-  font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .monopoly-deed-name {
@@ -1612,12 +1592,6 @@
   font-size: 1.05rem;
   line-height: 1.15;
   overflow-wrap: anywhere;
-}
-
-.monopoly-deed-kind {
-  margin: 0;
-  color: var(--monopoly-ink-soft);
-  font-size: 0.78rem;
 }
 
 .monopoly-deed-price {
@@ -1678,13 +1652,6 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
-}
-
-.monopoly-deed-note {
-  margin: 0.3rem 0.75rem 0;
-  color: var(--monopoly-ink-soft);
-  font-size: 0.68rem;
-  line-height: 1.25;
 }
 
 /* The buttons sit under the figures, full width. Nothing scrolls, so they need

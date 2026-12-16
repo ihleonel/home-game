@@ -2244,7 +2244,12 @@ describe('the purchase deed dialog', () => {
     expect(decks).toHaveLength(1)
 
     const body = panelMarkup(rawView, { onAction })
-    expect(body).toContain('TÍTULO DE PROPIEDAD')
+    // The kicker, the kind line, the group initials and the group note are gone;
+    // the card carries the name, the price, the ladder and the footer.
+    expect(body).not.toContain('TÍTULO DE PROPIEDAD')
+    expect(body).not.toContain('monopoly-deed-kind')
+    expect(body).not.toContain('monopoly-deed-initials')
+    expect(body).not.toContain('monopoly-deed-note')
     expect(body).toContain('Boardwalk')
     expect(body).toContain('$400')
     expect(body).toContain('Con HOTEL')
