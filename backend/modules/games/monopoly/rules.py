@@ -763,7 +763,7 @@ def _phase_specs(state: Mapping, seat: str) -> tuple[ActionSpec, ...]:
                         prompt=f'Comprá {board.space_at(index).name} por ${price}.',
                     )
                 )
-            specs.append(ActionSpec(name=ACTION_DECLINE, prompt='No la compres.'))
+            specs.append(ActionSpec(name=ACTION_DECLINE, prompt='No Comprar'))
             return tuple(specs)
         if pending.get('kind') == 'income_tax':
             return (
