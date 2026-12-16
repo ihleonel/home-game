@@ -350,7 +350,7 @@ def _managing_specs(state: Mapping, seat: str) -> tuple[ActionSpec, ...]:
                 prompt='Levantá la hipoteca',
             )
         )
-    specs.append(ActionSpec(name=ACTION_END_TURN, prompt='Terminá tu turno.'))
+    specs.append(ActionSpec(name=ACTION_END_TURN, prompt='Terminar turno'))
     return tuple(specs)
 
 
