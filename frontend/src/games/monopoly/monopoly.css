@@ -1542,6 +1542,172 @@
   padding-inline: 1.1rem;
 }
 
+/* The title deed (S5 of the deed dialog). Phone-first: the card is at most
+   22rem and never wider than the viewport, the figures are a two-column list
+   (label left, money right), and the buttons take the full width under it. A
+   short viewport scrolls the card itself, and the actions stay pinned to its
+   bottom so the decision is never scrolled out of reach. */
+.monopoly-deed {
+  display: flex;
+  flex-direction: column;
+  width: min(22rem, 100%);
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--monopoly-card-line);
+  border-radius: 0.75rem;
+  background: var(--monopoly-card);
+  color: var(--monopoly-ink);
+  text-align: left;
+  box-shadow: 0 1rem 2.5rem rgb(36 31 46 / 35%);
+}
+
+.monopoly-deed-band {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  height: 2.6rem;
+  padding-inline: 0.9rem;
+  background: var(--monopoly-brand);
+}
+
+.monopoly-deed-band-brown { background: #955436; }
+.monopoly-deed-band-light_blue { background: #aae0fa; }
+.monopoly-deed-band-pink { background: #d93a96; }
+.monopoly-deed-band-orange { background: #f7941d; }
+.monopoly-deed-band-red { background: #ed1b24; }
+.monopoly-deed-band-yellow { background: #fef200; }
+.monopoly-deed-band-green { background: #1fb25a; }
+.monopoly-deed-band-dark_blue { background: #0072bb; }
+
+/* The initials sit on a light pill so they read on every group colour. */
+.monopoly-deed-initials {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 88%);
+  color: var(--monopoly-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.monopoly-deed-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.8rem 1rem 0.5rem;
+}
+
+.monopoly-deed-kicker {
+  margin: 0;
+  color: var(--monopoly-brand);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.monopoly-deed-name {
+  margin: 0;
+  color: var(--monopoly-ink);
+  font-size: 1.3rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.monopoly-deed-kind {
+  margin: 0;
+  color: var(--monopoly-ink-soft);
+  font-size: 0.85rem;
+}
+
+.monopoly-deed-price {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.4rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--monopoly-card-line);
+  font-weight: 700;
+}
+
+.monopoly-deed-price-value {
+  color: var(--monopoly-brand);
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One label/value line per rent or cost: the label may wrap, the money never
+   does, so a long Spanish label still leaves its figure on the same row. */
+.monopoly-deed-rows,
+.monopoly-deed-footer {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 1rem;
+}
+
+.monopoly-deed-footer {
+  margin-top: 0.5rem;
+  padding-top: 0.4rem;
+  border-top: 2px solid var(--monopoly-card-line);
+}
+
+.monopoly-deed-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px dotted var(--monopoly-card-line);
+  font-size: 0.9rem;
+}
+
+.monopoly-deed-line dt {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.monopoly-deed-line dd {
+  margin: 0;
+  color: var(--monopoly-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.monopoly-deed-note {
+  margin: 0.6rem 1rem 0;
+  color: var(--monopoly-ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+/* The buttons sit under the card, full width, and stay pinned to its bottom
+   edge when the card scrolls. The strip's flex sizing does not apply here. */
+.monopoly-deed-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding: 0.8rem 1rem 1rem;
+  border-top: 1px solid var(--monopoly-card-line);
+  background: var(--monopoly-card);
+}
+
+.monopoly-deed-action {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 2.75rem;
+}
+
 .monopoly-players {
   display: flex;
   flex-direction: column;

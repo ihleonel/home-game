@@ -2216,3 +2216,95 @@ describe('the monopoly 3d table, chrome in the player controls', () => {
     }
   })
 })
+
+describe('the purchase deed dialog', () => {
+  const BUY = 'Comprá Boardwalk por $400.'
+  const DECLINE = 'No Comprar'
+  const buy = { name: 'buy', prompt: BUY, options: [] as string[], freeform: false }
+  const decline = { name: 'decline', prompt: DECLINE, options: [] as string[], freeform: false }
+
+  function purchaseView(overrides: Partial<MonopolyView> = {}): MonopolyView {
+    return view({
+      phase: 'awaiting_decision',
+      pending: { kind: 'purchase', space: 39 },
+      actions: [buy, decline],
+      ...overrides,
+    })
+  }
+
+  function countOf(markup: string, text: string): number {
+    return markup.split(text).length - 1
+  }
+
+  it('shows the full deed of the pending street with its two purchase actions', () => {
+    const onAction = vi.fn()
+    const rawView = purchaseView()
+
+    const decks = elementsWithClass(rawView, 'monopoly-deed', { onAction })
+    expect(decks).toHaveLength(1)
+
+    const body = panelMarkup(rawView, { onAction })
+    expect(body).toContain('TÍTULO DE PROPIEDAD')
+    expect(body).toContain('Boardwalk')
+    expect(body).toContain('$400')
+    expect(body).toContain('Con HOTEL')
+    expect(body).toContain('$2.000')
+    expect(body).toContain('Valor hipotecario')
+
+    const buyButtons = actionButtons(rawView, { onAction }).filter((b) => textOf(b) === BUY)
+    const declineButtons = actionButtons(rawView, { onAction }).filter(
+      (b) => textOf(b) === DECLINE,
+    )
+    expect(buyButtons).toHaveLength(1)
+    expect(declineButtons).toHaveLength(1)
+    ;(buyButtons[0].props as { onClick: () => void }).onClick()
+    expect(onAction).toHaveBeenLastCalledWith('buy', null)
+    ;(declineButtons[0].props as { onClick: () => void }).onClick()
+    expect(onAction).toHaveBeenLastCalledWith('decline', null)
+  })
+
+  it('prints each purchase action once, under the card and not in the strip', () => {
+    const body = panelMarkup(purchaseView())
+    expect(countOf(body, BUY)).toBe(1)
+    expect(countOf(body, DECLINE)).toBe(1)
+  })
+
+  it('keeps the other actions in the strip while the deed is open', () => {
+    const endTurn = { name: 'end_turn', prompt: 'Terminar turno', options: [] as string[], freeform: false }
+    const rawView = purchaseView({ actions: [buy, decline, endTurn] })
+    const labels = actionButtons(rawView).map(textOf)
+    expect(labels.filter((label) => label === 'Terminar turno')).toHaveLength(1)
+    expect(labels.filter((label) => label === BUY)).toHaveLength(1)
+    expect(labels.filter((label) => label === DECLINE)).toHaveLength(1)
+  })
+
+  it('draws a railroad deed the same way', () => {
+    const rawView = purchaseView({ pending: { kind: 'purchase', space: 5 } })
+    const body = panelMarkup(rawView)
+    expect(body).toContain('Ferrocarril Reading')
+    expect(body).toContain('4 ferrocarriles')
+    expect(elementsWithClass(rawView, 'monopoly-deed', {})).toHaveLength(1)
+  })
+
+  it('renders no deed without a pending purchase', () => {
+    expect(elementsWithClass(view(), 'monopoly-deed', {})).toHaveLength(0)
+    const drawn = view({ pending: { kind: 'income_tax', space: 4 } })
+    expect(elementsWithClass(drawn, 'monopoly-deed', {})).toHaveLength(0)
+  })
+
+  it('renders no deed for a space somebody already owns', () => {
+    const rawView = purchaseView({ owners: { '39': 'seat-1' } })
+    expect(elementsWithClass(rawView, 'monopoly-deed', {})).toHaveLength(0)
+  })
+
+  it('renders no deed for a space that has no title deed', () => {
+    const rawView = purchaseView({ pending: { kind: 'purchase', space: 0 } })
+    expect(elementsWithClass(rawView, 'monopoly-deed', {})).toHaveLength(0)
+  })
+
+  it('never shows the deed to a spectator', () => {
+    const rawView = purchaseView({ you: undefined })
+    expect(elementsWithClass(rawView, 'monopoly-deed', {})).toHaveLength(0)
+    expect(panelMarkup(rawView)).not.toContain('TÍTULO DE PROPIEDAD')
+  })
+})

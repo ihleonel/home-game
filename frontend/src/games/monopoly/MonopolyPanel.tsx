@@ -27,6 +27,8 @@ import {
 import type { CashMotion } from './cashMotion'
 import { cashAnnouncement, cashDuration, planCashMotion, shownAmount } from './cashMotion'
 import { MarkerFigure } from './MarkerFigure'
+import { DeedCard } from './DeedCard'
+import { deedCardModel } from './deedCard'
 import { MonopolyBoard } from './MonopolyBoard'
 import { MonopolyTableCentre } from './MonopolyTableCentre'
 import {
@@ -355,6 +357,51 @@ function cardDialog(
         </button>
       </div>
     </div>
+  )
+}
+
+/**
+ * The purchase actions the deed card carries under it (S5 of the deed dialog).
+ *
+ * While the card is open these two leave the persistent strip, so the same
+ * submission is never offered twice on one screen.
+ */
+const PURCHASE_ACTIONS = new Set(['buy', 'decline'])
+
+/**
+ * The space whose title deed the player is shown, or ``null`` (S4 of the deed
+ * dialog).
+ *
+ * It is the player's own decision only: a spectator never gets the card, and a
+ * space somebody already owns is no longer a purchase. A space nobody can buy
+ * has no deed to print.
+ */
+function deedPurchase(view: MonopolyView, spectating: boolean): number | null {
+  if (spectating) return null
+  const pending = view.pending
+  if (pending === null || pending.kind !== 'purchase') return null
+  if (view.owners[String(pending.space)] !== undefined) return null
+  if (!isPurchasable(spaceAt(pending.space))) return null
+  return pending.space
+}
+
+/** The title deed of the pending purchase, with the offered purchase actions. */
+function deedDialog(
+  view: MonopolyView,
+  busy: boolean,
+  onAction: (name: string, value: string | null) => void,
+  spectating: boolean,
+): ReactElement | null {
+  const space = deedPurchase(view, spectating)
+  if (space === null) return null
+  const actions = view.actions.filter((action) => PURCHASE_ACTIONS.has(action.name))
+  return (
+    <DeedCard
+      actions={actions}
+      busy={busy}
+      model={deedCardModel(space)}
+      onAction={onAction}
+    />
   )
 }
 
@@ -1266,8 +1313,11 @@ export function MonopolyPanelLayout({
       ? (match.roster.find((entry) => entry.seat_id === view.you)?.game_marker ?? '')
       : ''
   const canPropose = view.actions.some((action) => action.name === 'propose')
+  const deedOpen = deedPurchase(view, spectating) !== null
   const genericActions = view.actions.filter(
-    (action) => !PANEL_OWNED_ACTIONS.has(action.name),
+    (action) =>
+      !PANEL_OWNED_ACTIONS.has(action.name) &&
+      !(deedOpen && PURCHASE_ACTIONS.has(action.name)),
   )
   const openOffers = (view.offers ?? []).length
   const debt = view.phase === 'raising_cash' ? view.debt : null
@@ -1579,6 +1629,7 @@ export function MonopolyPanelLayout({
       )}
 
       {cardDialog(view, busy, onAction)}
+      {deedDialog(view, busy, onAction, spectating)}
     </>
   )
 
