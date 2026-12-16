@@ -26,7 +26,6 @@ import { RoundedBox } from '@react-three/drei'
 import { BOARD, spaceAt } from '../board'
 import { buildingColour } from '../scenery'
 import { badgeTexture } from './badgeTexture'
-import { plaqueTexture } from './plaqueTexture'
 import { BOARD_TOP, SLAB_THICKNESS } from './consolePlace'
 
 /** How thick one printed tile stands above the slab, and the face pieces stand on. */
@@ -36,7 +35,7 @@ const CELL_TOP = BOARD_TOP + CELL_RISE
 const TURN_GOLD = '#ffc93c'
 import { GRID_SIZE, spaceSide } from '../grid'
 import type { MatchState } from '../../registry'
-import type { MonopolyDecks, MonopolyPlayer, MonopolyView } from '../view'
+import type { MonopolyPlayer, MonopolyView } from '../view'
 import {
   BOARD_CENTER,
   CAMERA_SEAT,
@@ -60,10 +59,7 @@ import { seatedTokens } from './tokens'
 import {
   CELL_TEXTURE_SIZE,
   CENTRE_FACE,
-  PILE_FACE,
   centreTexture,
-  deckPilePrint,
-  deckPileTexture,
   spaceTexture,
 } from './textures'
 
@@ -869,76 +865,17 @@ function Buildings({ view }: { view: MonopolyView }) {
   )
 }
 
-/** One pile of cards: a stack with a visible edge, as on the reference table. */
-/** How far from the middle of the board each pile stands, in cells (X8). */
-const PILE_OFFSET = 2.45
-
 /**
- * One pile of cards, face up on the board (X8).
- *
- * A box with a printed wrapper on top: the deck's name and how many cards are
- * left, which is what the HTML card used to say from the middle of the frame.
- * The face is repainted only when that count changes, and the texture it replaces
- * is disposed with it -- a deck is drawn from a handful of times per match, and
- * leaking a texture each time would be the one way this pile costs anything.
- */
-function DeckPile({
-  deck,
-  colour,
-  count,
-  offsetX,
-}: {
-  deck: string
-  colour: string
-  count: number | null
-  offsetX: number
-}) {
-  const face = useMemo(
-    () => toTexture(deckPileTexture(deckPilePrint(deck, count)), 8),
-    [deck, count],
-  )
-  useEffect(() => () => face.dispose(), [face])
-  return (
-    <group position={[offsetX, 0, 0]}>
-      <mesh castShadow position={[0, 0.035, 0]}>
-        <boxGeometry args={[PILE_FACE.width + 0.04, 0.07, PILE_FACE.depth + 0.04]} />
-        <meshStandardMaterial color={colour} roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.071, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[PILE_FACE.width, PILE_FACE.depth]} />
-        <meshStandardMaterial map={face} roughness={0.86} />
-      </mesh>
-    </group>
-  )
-}
-
-/**
- * The printed middle of the board (X8): the game's name and the two piles.
+ * The printed middle of the board (X8): the game's name.
  *
  * The group is turned towards the seat (``centrePrintRotation``), so the print is
  * upright when the table rests at its own angle; from there it turns with the
- * board, because it is printed on it. The piles stand left and right of the name
- * rather than one behind the other, which is what keeps the arrangement reading
- * the same after a quarter turn.
+ * board, because it is printed on it.
  */
-/** The red MONOPOLY plaque lying in the middle of the board (S5). */
-function BoardLogo() {
-  const plaque = useMemo(() => plaqueTexture(), [])
-  useEffect(() => () => plaque.dispose(), [plaque])
-  return (
-    <mesh position={[BOARD_CENTER.x, BOARD_TOP + 0.02, BOARD_CENTER.z]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[3.6, 0.84]} />
-      <meshStandardMaterial map={plaque} roughness={0.75} />
-    </mesh>
-  )
-}
-
 function BoardCentre({
-  decks,
   turn,
   roll,
 }: {
-  decks: MonopolyDecks | null
   turn: string | null
   roll: readonly number[] | null
 }) {
@@ -953,13 +890,6 @@ function BoardCentre({
         <planeGeometry args={[CENTRE_FACE.width, CENTRE_FACE.depth]} />
         <meshStandardMaterial map={print} roughness={0.86} transparent />
       </mesh>
-      <DeckPile colour="#e39a2a" count={decks?.chance ?? null} deck="chance" offsetX={-PILE_OFFSET} />
-      <DeckPile
-        colour="#3d7fb5"
-        count={decks?.community_chest ?? null}
-        deck="community_chest"
-        offsetX={PILE_OFFSET}
-      />
       {/* X9: the throw lands on the printed middle, in front of the name from
           the seat's own side, and turns with the board because it is on it. */}
       <Dice3D roll={roll} turn={turn} />
@@ -1087,12 +1017,7 @@ export function MonopolyTable3D({
           <Buildings view={match.view} />
           <Tokens followPointRef={followPointRef} match={match} ownPointRef={ownPointRef} />
           {selected !== null && <SelectedFrame index={selected} />}
-          <BoardLogo />
-          <BoardCentre
-            decks={match.view.decks}
-            roll={match.view.last_roll}
-            turn={match.view.turn}
-          />
+          <BoardCentre roll={match.view.last_roll} turn={match.view.turn} />
         </TurningBoard>
 
       </Canvas>
