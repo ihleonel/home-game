@@ -308,7 +308,7 @@ class MonopolyDefinitionTests(SimpleTestCase):
             [
                 {
                     'name': 'roll',
-                    'prompt': 'Tirá los dados.',
+                    'prompt': 'Lanzar dados',
                     'options': [],
                     'freeform': False,
                 },

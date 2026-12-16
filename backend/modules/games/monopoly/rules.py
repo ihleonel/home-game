@@ -722,7 +722,7 @@ def _phase_specs(state: Mapping, seat: str) -> tuple[ActionSpec, ...]:
     if seat not in _phase_actors(state):
         return ()
     if phase == PHASE_AWAITING_ROLL:
-        specs = [ActionSpec(name=ACTION_ROLL, prompt='Tirá los dados.')]
+        specs = [ActionSpec(name=ACTION_ROLL, prompt='Lanzar dados')]
         if player['in_jail'] and player['jail_cards']:
             specs.append(
                 ActionSpec(
