@@ -2218,7 +2218,7 @@ describe('the monopoly 3d table, chrome in the player controls', () => {
 })
 
 describe('the purchase deed dialog', () => {
-  const BUY = 'Comprá Boardwalk por $400.'
+  const BUY = 'Comprar'
   const DECLINE = 'No Comprar'
   const buy = { name: 'buy', prompt: BUY, options: [] as string[], freeform: false }
   const decline = { name: 'decline', prompt: DECLINE, options: [] as string[], freeform: false }
@@ -2263,10 +2263,44 @@ describe('the purchase deed dialog', () => {
     expect(onAction).toHaveBeenLastCalledWith('decline', null)
   })
 
+  it('is a plain section on the page, not a modal over the actions', () => {
+    const rawView = purchaseView()
+    expect(elementsWithClass(rawView, 'monopoly-modal', {})).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-deed-modal', {})).toHaveLength(0)
+    const body = panelMarkup(rawView)
+    expect(body).not.toContain('aria-modal')
+    expect(body).not.toContain('role="dialog"')
+    const [deed] = elementsWithClass(rawView, 'monopoly-deed', {})
+    expect((deed.type as string)).toBe('section')
+    expect((deed.props as { 'aria-labelledby'?: string })['aria-labelledby']).toBe(
+      'monopoly-deed-name',
+    )
+  })
+
+  it('renders the deed above the persistent actions block in document order', () => {
+    const endTurn = { name: 'end_turn', prompt: 'Terminar turno', options: [] as string[], freeform: false }
+    const body = panelMarkup(purchaseView({ actions: [buy, decline, endTurn] }))
+    const deedAt = body.indexOf('class="monopoly-deed"')
+    const persistentAt = body.indexOf('class="monopoly-persistent"')
+    expect(deedAt).toBeGreaterThan(-1)
+    expect(persistentAt).toBeGreaterThan(-1)
+    expect(deedAt).toBeLessThan(persistentAt)
+  })
+
+  it('marks buy as the primary deed action and decline as the secondary one', () => {
+    const rawView = purchaseView()
+    const buyButton = actionButtons(rawView).find((b) => textOf(b) === BUY)
+    const declineButton = actionButtons(rawView).find((b) => textOf(b) === DECLINE)
+    expect(classesOf(buyButton as ReactElement)).toContain('monopoly-deed-action-primary')
+    expect(classesOf(buyButton as ReactElement)).not.toContain('monopoly-deed-action-secondary')
+    expect(classesOf(declineButton as ReactElement)).toContain('monopoly-deed-action-secondary')
+    expect(classesOf(declineButton as ReactElement)).not.toContain('monopoly-deed-action-primary')
+  })
+
   it('prints each purchase action once, under the card and not in the strip', () => {
     const body = panelMarkup(purchaseView())
-    expect(countOf(body, BUY)).toBe(1)
-    expect(countOf(body, DECLINE)).toBe(1)
+    expect(countOf(body, `>${BUY}</button>`)).toBe(1)
+    expect(countOf(body, `>${DECLINE}</button>`)).toBe(1)
   })
 
   it('keeps the other actions in the strip while the deed is open', () => {

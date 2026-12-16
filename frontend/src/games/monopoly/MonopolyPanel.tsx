@@ -1495,6 +1495,8 @@ export function MonopolyPanelLayout({
         whichever view is open they are on screen: changing view can never hide
         an obligation the seat still has to answer.
       */}
+      {deedDialog(view, busy, onAction, spectating)}
+
       {(debt !== null || stripButtons.length > 0) && (
         <div className="monopoly-persistent">
           {debt !== null && (
@@ -1629,13 +1631,15 @@ export function MonopolyPanelLayout({
       )}
 
       {cardDialog(view, busy, onAction)}
-      {deedDialog(view, busy, onAction, spectating)}
     </>
   )
 
   if (boardScene === undefined) {
     return (
-      <section className="monopoly-panel" aria-label="Mesa de Monopoly">
+      <section
+        className={deedOpen ? 'monopoly-panel monopoly-panel-deed' : 'monopoly-panel'}
+        aria-label="Mesa de Monopoly"
+      >
         {chrome}
       </section>
     )
@@ -1646,7 +1650,7 @@ export function MonopolyPanelLayout({
       className={
         spectating
           ? 'monopoly-panel monopoly-panel-scene monopoly-panel-hybrid monopoly-panel-spectator'
-          : 'monopoly-panel monopoly-panel-scene monopoly-panel-hybrid'
+          : `monopoly-panel monopoly-panel-scene monopoly-panel-hybrid${deedOpen ? ' monopoly-panel-deed' : ''}`
       }
       aria-label="Mesa de Monopoly"
     >

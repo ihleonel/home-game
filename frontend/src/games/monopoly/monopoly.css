@@ -1542,25 +1542,22 @@
   padding-inline: 1.1rem;
 }
 
-/* The title deed (S5 of the deed dialog). Phone-first: the card is at most
-   22rem and never wider than the viewport, the figures are a two-column list
-   (label left, money right), and the buttons take the full width under it. A
-   short viewport scrolls the card itself, and the actions stay pinned to its
-   bottom so the decision is never scrolled out of reach. */
+/* The title deed (S5 of the deed dialog). It is printed in the normal flow of
+   the controls column, above the persistent actions: no overlay, no inner
+   scroll. Phone-first and compact so the card, the board and the actions fit a
+   390x844 screen together. The figures are a two-column list (label left,
+   money right) and the buttons take the full width under it. */
 .monopoly-deed {
   display: flex;
   flex-direction: column;
   width: min(22rem, 100%);
-  max-height: calc(100vh - 2rem);
-  max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  margin-bottom: 0.6rem;
   border: 1px solid var(--monopoly-card-line);
-  border-radius: 0.75rem;
+  border-radius: 0.6rem;
   background: var(--monopoly-card);
   color: var(--monopoly-ink);
   text-align: left;
-  box-shadow: 0 1rem 2.5rem rgb(36 31 46 / 35%);
+  box-shadow: 0 0.4rem 1.2rem rgb(36 31 46 / 20%);
 }
 
 .monopoly-deed-band {
@@ -1568,8 +1565,8 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: flex-end;
-  height: 2.6rem;
-  padding-inline: 0.9rem;
+  height: 1.6rem;
+  padding-inline: 0.7rem;
   background: var(--monopoly-brand);
 }
 
@@ -1584,11 +1581,11 @@
 
 /* The initials sit on a light pill so they read on every group colour. */
 .monopoly-deed-initials {
-  padding: 0.1rem 0.6rem;
+  padding: 0.05rem 0.5rem;
   border-radius: 999px;
   background: rgb(255 255 255 / 88%);
   color: var(--monopoly-ink);
-  font-size: 0.8rem;
+  font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.06em;
 }
@@ -1596,14 +1593,14 @@
 .monopoly-deed-head {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.8rem 1rem 0.5rem;
+  gap: 0.1rem;
+  padding: 0.5rem 0.75rem 0.3rem;
 }
 
 .monopoly-deed-kicker {
   margin: 0;
   color: var(--monopoly-brand);
-  font-size: 0.72rem;
+  font-size: 0.62rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1612,31 +1609,32 @@
 .monopoly-deed-name {
   margin: 0;
   color: var(--monopoly-ink);
-  font-size: 1.3rem;
-  line-height: 1.2;
+  font-size: 1.05rem;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
 .monopoly-deed-kind {
   margin: 0;
   color: var(--monopoly-ink-soft);
-  font-size: 0.85rem;
+  font-size: 0.78rem;
 }
 
 .monopoly-deed-price {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin: 0.4rem 0 0;
-  padding-top: 0.5rem;
+  gap: 0.6rem;
+  margin: 0.25rem 0 0;
+  padding-top: 0.3rem;
   border-top: 1px solid var(--monopoly-card-line);
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
 .monopoly-deed-price-value {
   color: var(--monopoly-brand);
-  font-size: 1.6rem;
+  font-size: 1.25rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -1648,12 +1646,12 @@
   display: flex;
   flex-direction: column;
   margin: 0;
-  padding: 0 1rem;
+  padding: 0 0.75rem;
 }
 
 .monopoly-deed-footer {
-  margin-top: 0.5rem;
-  padding-top: 0.4rem;
+  margin-top: 0.3rem;
+  padding-top: 0.2rem;
   border-top: 2px solid var(--monopoly-card-line);
 }
 
@@ -1661,10 +1659,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 0.75rem;
-  padding: 0.35rem 0;
+  gap: 0.5rem;
+  padding: 0.06rem 0;
   border-bottom: 1px dotted var(--monopoly-card-line);
-  font-size: 0.9rem;
+  font-size: 0.74rem;
+  line-height: 1.2;
 }
 
 .monopoly-deed-line dt {
@@ -1682,30 +1681,51 @@
 }
 
 .monopoly-deed-note {
-  margin: 0.6rem 1rem 0;
+  margin: 0.3rem 0.75rem 0;
   color: var(--monopoly-ink-soft);
-  font-size: 0.78rem;
-  line-height: 1.35;
+  font-size: 0.68rem;
+  line-height: 1.25;
 }
 
-/* The buttons sit under the card, full width, and stay pinned to its bottom
-   edge when the card scrolls. The strip's flex sizing does not apply here. */
+/* The buttons sit under the figures, full width. Nothing scrolls, so they need
+   no sticky pinning. */
 .monopoly-deed-actions {
-  position: sticky;
-  bottom: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin-top: auto;
-  padding: 0.8rem 1rem 1rem;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem 0.6rem;
   border-top: 1px solid var(--monopoly-card-line);
-  background: var(--monopoly-card);
 }
 
 .monopoly-deed-action {
   flex: 0 0 auto;
   width: 100%;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
+}
+
+/* Buy is the one positive choice: a green fill with white text. Decline is a
+   neutral outline, so the two never look like the same button. The selectors
+   carry the deed prefix so the shared ``.monopoly-action`` rules stay as they
+   are for every other action on the table. */
+.monopoly-deed .monopoly-deed-action-primary {
+  border-color: #1c7c54;
+  background: #1c7c54;
+  color: #fff;
+}
+
+.monopoly-deed .monopoly-deed-action-primary:hover:not(:disabled) {
+  border-color: #176547;
+  background: #176547;
+}
+
+.monopoly-deed .monopoly-deed-action-secondary {
+  border: 1px solid var(--monopoly-ink-soft);
+  background: var(--monopoly-card);
+  color: var(--monopoly-ink);
+}
+
+.monopoly-deed .monopoly-deed-action-secondary:hover:not(:disabled) {
+  background: rgb(36 31 46 / 6%);
 }
 
 .monopoly-players {
@@ -2383,5 +2403,14 @@
     flex: 1 1 auto;
     max-height: none;
     min-height: 0;
+  }
+}
+
+/* While a purchase deed is on screen the board gives up height on a phone, so
+   the card and its buttons fit the viewport without scrolling the page. */
+@media (max-width: 900px) {
+  .monopoly-panel-deed .monopoly-table3d {
+    aspect-ratio: auto;
+    height: 28dvh;
   }
 }
