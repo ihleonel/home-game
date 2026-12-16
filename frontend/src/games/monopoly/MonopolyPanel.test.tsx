@@ -1916,16 +1916,23 @@ describe('the capital beside the seats', () => {
 describe('the chrome host when the scene is present', () => {
   const scene = { boardScene: <span data-testid="scene">escena</span> }
 
-  it('gives the player with a seat visible controls and no clipped mirror', () => {
+  it('gives the player visible controls and keeps the flat board clipped, never a second board', () => {
     const rawView = view()
     const controls = elementsWithClass(rawView, 'monopoly-controls', scene)
+    const mirrors = elementsWithClass(rawView, 'monopoly-table-mirror', scene)
 
     expect(controls).toHaveLength(1)
-    expect(elementsWithClass(rawView, 'monopoly-table-mirror', scene)).toHaveLength(0)
+    expect(mirrors).toHaveLength(1)
     const hosted = hostElements(controls[0])
-    expect(hosted.some((element) => classesOf(element).includes('monopoly-board'))).toBe(true)
-    expect(hosted.some((element) => classesOf(element).includes('monopoly-turn'))).toBe(true)
     expect(hosted.some((element) => classesOf(element).includes('monopoly-tab'))).toBe(true)
+    // The only flat board lives in the clipped mirror; the canvas draws the table.
+    expect(hosted.some((element) => classesOf(element).includes('monopoly-board'))).toBe(false)
+    const mirrored = hostElements(mirrors[0])
+    expect(mirrored.some((element) => classesOf(element).includes('monopoly-board'))).toBe(true)
+    expect(mirrored.some((element) => classesOf(element).includes('monopoly-tab'))).toBe(false)
+    // And the Tablero pane carries the seat facts the canvas no longer spells out.
+    expect(hosted.some((element) => classesOf(element).includes('monopoly-centre-strip'))).toBe(true)
+    expect(hosted.some((element) => classesOf(element).includes('monopoly-turn'))).toBe(true)
   })
 
   it('keeps the spectator on the clipped flat board and the history in the visible controls', () => {
@@ -2024,7 +2031,7 @@ describe('the monopoly 3d table, chrome in the player controls', () => {
     freeform: false,
   }
 
-  it('keeps only the scene, the turns and the controls in the scene container', () => {
+  it('keeps the scene, the turns, the clipped mirror and the controls in the scene container', () => {
     const rawView = view()
     const tree = MonopolyPanelLayout(
       layoutProps(rawView, {
@@ -2036,7 +2043,12 @@ describe('the monopoly 3d table, chrome in the player controls', () => {
     const children = directChildren((scene?.props as { children?: ReactNode }).children)
     const classes = children.map((element) => classesOf(element).join(' ') || element.type)
 
-    expect(classes).toEqual(['span', 'monopoly-scene-turns', 'monopoly-controls'])
+    expect(classes).toEqual([
+      'span',
+      'monopoly-scene-turns',
+      'monopoly-table-mirror',
+      'monopoly-controls',
+    ])
   })
 
   it('keeps the mirror in the scene container for a spectator', () => {

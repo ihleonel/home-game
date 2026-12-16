@@ -27,6 +27,7 @@ import {
 import type { CashMotion } from './cashMotion'
 import { cashAnnouncement, cashDuration, planCashMotion, shownAmount } from './cashMotion'
 import { MonopolyBoard } from './MonopolyBoard'
+import { MonopolyTableCentre } from './MonopolyTableCentre'
 import {
   PANEL_OWNED_ACTIONS,
   PROPERTY_ACTIONS,
@@ -1310,6 +1311,24 @@ export function MonopolyPanelLayout({
       />
     )
 
+  /**
+   * The flat board the player keeps for keyboard and screen readers only.
+   *
+   * It carries no centre facts on purpose: with a scene the player reads those
+   * in the visible strip of the ``Tablero`` pane, and announcing them twice
+   * would be a defect.
+   */
+  const playerMirror =
+    boardScene === undefined ? null : (
+      <MonopolyBoard
+        centre="none"
+        match={match}
+        onFocus={onSelect}
+        onSelect={onSelect}
+        selected={selected}
+      />
+    )
+
   // A status, not a control: the spectator keeps it too (S2 of spectator-board).
   const winnerStatus =
     view.finished && !view.ended_by_abandon && view.winner ? (
@@ -1437,8 +1456,13 @@ export function MonopolyPanelLayout({
             {mirrorBoard}
             <RollHistory match={match} scroll={rollsScroll} view={view} />
           </div>
-        ) : (
+        ) : boardScene === undefined ? (
           mirrorBoard
+        ) : (
+          /* With a scene the board is the canvas, so the tab carries the facts
+             the player would otherwise lose: turn, last roll, card, auction and
+             the tapped space. */
+          <MonopolyTableCentre match={match} placement="strip" selected={selected} />
         ),
       )}
 
@@ -1596,7 +1620,12 @@ export function MonopolyPanelLayout({
             </div>
           </>
         ) : (
-          <div className="monopoly-controls">{chrome}</div>
+          <>
+            {/* The flat board is the accessible mirror, never a second board on
+                screen: the canvas already draws the table. */}
+            <div className="monopoly-table-mirror">{playerMirror}</div>
+            <div className="monopoly-controls">{chrome}</div>
+          </>
         )}
       </div>
     </section>
