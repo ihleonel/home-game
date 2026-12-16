@@ -2135,3 +2135,59 @@
     border-top: 1px solid color-mix(in srgb, var(--monopoly-board-line) 55%, transparent);
   }
 }
+
+/* S4 of ``monopoly-spectator-board.md``: the spectator is watched on a television,
+   large and landscape, from across the room. The board dominates and the roll
+   history takes the narrower side of the same two-column frame, with its type
+   enlarged so a throw reads from a distance. The player's column above is not
+   touched: these rules only apply to the spectator's modifier classes. */
+.monopoly-controls-spectator .monopoly-block-title {
+  font-size: clamp(1.1rem, 0.8rem + 0.9vw, 1.6rem);
+}
+
+.monopoly-controls-spectator .monopoly-winner {
+  font-size: clamp(1.15rem, 0.9rem + 1vw, 1.7rem);
+}
+
+.monopoly-controls-spectator .monopoly-throw {
+  font-size: clamp(1.1rem, 0.8rem + 0.9vw, 1.6rem);
+  gap: 0.3rem 0.6rem;
+}
+
+.monopoly-controls-spectator .monopoly-throw-seat {
+  gap: 0.45rem;
+}
+
+.monopoly-controls-spectator .monopoly-throw-swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.monopoly-controls-spectator .monopoly-throw-doubles {
+  font-size: clamp(0.85rem, 0.7rem + 0.5vw, 1.1rem);
+}
+
+.monopoly-controls-spectator .monopoly-rolls-empty {
+  font-size: clamp(1.05rem, 0.8rem + 0.8vw, 1.5rem);
+}
+
+/* On a wide screen the spectator's column is narrower than the player's and the
+   history fills it down to the bottom of the frame instead of stopping at a
+   phone-sized list. Below 900px the frame stacks as it does for the player, and
+   these rules do not apply, so the phone keeps its bounded list and page scroll. */
+@media (min-width: 901px) {
+  .monopoly-panel-spectator .monopoly-scene {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
+  }
+
+  .monopoly-controls-spectator .monopoly-rolls {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .monopoly-controls-spectator .monopoly-rolls-scroll {
+    flex: 1 1 auto;
+    max-height: none;
+    min-height: 0;
+  }
+}

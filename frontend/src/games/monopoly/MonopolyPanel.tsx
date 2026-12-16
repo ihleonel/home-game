@@ -1294,8 +1294,8 @@ export function MonopolyPanelLayout({
    *
    * The rendered table when the panel has one, and the flat board otherwise,
    * which is what a screen reader reads and what a test without a renderer
-   * sees (S6 of ``monopoly-3d-table.md``). It is one value so the spectator's
-   * history can sit beside it without drawing the board twice.
+   * sees (S6 of ``monopoly-3d-table.md``). The spectator's clipped mirror keeps
+   * exactly this value (S6 of ``monopoly-spectator-board.md``).
    */
   const mirrorBoard =
     boardScene === undefined ? (
@@ -1310,13 +1310,17 @@ export function MonopolyPanelLayout({
       />
     )
 
+  // A status, not a control: the spectator keeps it too (S2 of spectator-board).
+  const winnerStatus =
+    view.finished && !view.ended_by_abandon && view.winner ? (
+      <p className="monopoly-winner" role="status">
+        {winnerLine(view, match)}
+      </p>
+    ) : null
+
   const chrome = (
     <>
-      {view.finished && !view.ended_by_abandon && view.winner && (
-        <p className="monopoly-winner" role="status">
-          {winnerLine(view, match)}
-        </p>
-      )}
+      {winnerStatus}
 
       {/*
         The viewer's own colour, in one place no view can hide.
@@ -1546,7 +1550,7 @@ export function MonopolyPanelLayout({
     <section
       className={
         spectating
-          ? 'monopoly-panel monopoly-panel-scene'
+          ? 'monopoly-panel monopoly-panel-scene monopoly-panel-hybrid monopoly-panel-spectator'
           : 'monopoly-panel monopoly-panel-scene monopoly-panel-hybrid'
       }
       aria-label="Mesa de Monopoly"
@@ -1574,10 +1578,23 @@ export function MonopolyPanelLayout({
           </div>
         )}
         {/* S3/S7 of monopoly-html-controls: the player with a seat reads the
-            chrome as visible HTML; the spectator keeps it clipped inside the
-            mirror, because their interface is the one the canvas paints. */}
+            chrome as visible HTML in the controls column. The spectator sees
+            only the roll history beside the board (S1, S2 of
+            monopoly-spectator-board); the clipped mirror keeps the flat board
+            for screen readers and keyboards, and no history, tab or button. */}
         {spectating ? (
-          <div className="monopoly-table-mirror">{chrome}</div>
+          <>
+            <div className="monopoly-table-mirror">
+              {mirrorBoard}
+              {/* The cash live region stays: it is already visually hidden and
+                  a screen reader spectator keeps the announcements. */}
+              {cashAnnounceRegion(capital)}
+            </div>
+            <div className="monopoly-controls monopoly-controls-spectator">
+              {winnerStatus}
+              <RollHistory match={match} scroll={rollsScroll} view={view} />
+            </div>
+          </>
         ) : (
           <div className="monopoly-controls">{chrome}</div>
         )}

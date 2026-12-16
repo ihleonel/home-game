@@ -162,25 +162,18 @@ The catalog is served from the game registry, so a game exists in HomeGame exact
   to. The table turns by itself towards the piece of the player whose turn starts, follows that piece
   while it walks, and gives the player the hand back the moment they drag it. The match is read from a fixed isometric frame -- the camera looks at the board's middle from the
   +x/+z corner 38 degrees above the table, the same for every seat -- with the board as a rounded
-  3D slab resting on a plain white surface, and no scenery around it. The game's chrome is a
-  screen-space HUD drawn in the same WebGL canvas as a
-  camera-attached quad, laid out in a virtual frame that follows the canvas aspect: the top bar
-  carries the seat chip and the animated cash, a bubble names the turn, the gold primary button
-  rolls the dice, secondary buttons expand the other offered actions (three plus an ellipsis), the
-  bottom bar keeps the three tabs ``Tablero``, ``Cartera`` and ``Mesa`` with their waiting badges,
-  and the open section prints as a HUD panel read from the console model. The trade, the open
-  auction and the drawn card are HUD modals built from the same pure plate models; the trade's two
-  cash fields are real clipped ``<input type="number">`` elements inside the accessible mirror, the
-  HUD paints their value and a press focuses the input for typing and IME. For the **spectator**
-  none of that chrome is visible in HTML: the tab list, the three panes, the roster, the offers, the
-  trade form, the debt, the action strip and the card dialog all live clipped inside the accessible
-  mirror (1px, ``clip-path: inset(50%)``, never ``display: none``). For a **player with a seat** the
-  canvas HUD is not mounted at all: the same chrome renders as visible HTML in a controls column
-  beside the board -- two columns on wide screens, the controls stacked under the board below 900px
-  -- so the keyboard and the screen reader keep
-  the same path -- the forty board buttons, the tablist's arrows and Home/End and every action
-  button stay reachable -- and the canvas wraps ``aria-hidden``; without a rendered scene the flat
-  board and the panel are still drawn as the fallback the DOM-less suite exercises. **The scene now draws continuously**, because the pieces breathe: a
+  3D slab resting on a plain white surface, and no scenery around it. The canvas paints only the table: the screen-space HUD that used to draw the game's chrome over it
+  is retired, so nothing rides on the board. The chrome is visible HTML. The player with a seat reads it
+  in a controls column beside the board -- two columns on wide screens, the controls stacked under the
+  board below 900px -- the seat chip, the three tabs ``Tablero``, ``Cartera`` and ``Mesa`` with their
+  waiting badges, the action bar, the trade, the open auction and the drawn card dialog -- so the keyboard
+  and the screen reader keep the same path: the forty board buttons, the tablist's arrows and Home/End,
+  and every action button. The **spectator** reads only the board and the roll history beside it: one
+  throw per line, with the seat's tone, the two dice and the total, in larger type for a television; no
+  tabs, panes, action bar, identity chip or dialog. The accessible mirror (1px, ``clip-path: inset(50%)``,
+  never ``display: none``) keeps the flat board for keyboard and screen readers, without the history, so
+  its title is never read twice. The canvas wraps ``aria-hidden``; without a rendered scene the flat board
+  and the panel are still drawn as the fallback the DOM-less suite exercises. **The scene now draws continuously**, because the pieces breathe: a
   floating token asks for the next frame itself, where the table used to render only on demand. The
   scene costs about 356 kB gzip in the single initial chunk -- the price of a
   renderer, measured rather than estimated, and the reason to code-split it behind the tab if the
