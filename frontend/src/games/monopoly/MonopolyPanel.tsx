@@ -1258,10 +1258,6 @@ export function MonopolyPanelLayout({
   const ownName = typeof view.you === 'string' ? seatName(match, view.you) : null
   const ownTone = typeof view.you === 'string' ? seatTone(seatIndexOf(match.roster, view.you)) : null
   const canPropose = view.actions.some((action) => action.name === 'propose')
-  const tradeReceiver =
-    trade.receiver === null
-      ? null
-      : (view.players.find((player) => player.seat === trade.receiver) ?? null)
   const genericActions = view.actions.filter(
     (action) => !PANEL_OWNED_ACTIONS.has(action.name),
   )
@@ -1560,7 +1556,14 @@ export function MonopolyPanelLayout({
   }
 
   return (
-    <section className="monopoly-panel monopoly-panel-scene" aria-label="Mesa de Monopoly">
+    <section
+      className={
+        spectating
+          ? 'monopoly-panel monopoly-panel-scene'
+          : 'monopoly-panel monopoly-panel-scene monopoly-panel-hybrid'
+      }
+      aria-label="Mesa de Monopoly"
+    >
       <div className="monopoly-scene">
         {boardScene}
         {sceneRotation !== undefined && (
@@ -1583,49 +1586,14 @@ export function MonopolyPanelLayout({
             </button>
           </div>
         )}
-        {/* S2/S3 of monopoly-full-3d: the canvas is the only visible view. All
-            the chrome lives clipped inside the mirror, so keyboard and screen
-            reader keep working exactly as before. */}
-        <div className="monopoly-table-mirror">
-          {own !== null && canPropose && (
-            <>
-              {/* S3: the numeric trade fields live in the mirror. The canvas
-                  paints the draft's value; these inputs take the typing, the
-                  focus and the IME. */}
-              <input
-                className="monopoly-trade-cash monopoly-trade-give-cash"
-                disabled={busy}
-                id="monopoly-trade-give-cash"
-                max={Math.max(own.cash, 0)}
-                min={0}
-                onChange={(event) =>
-                  onTradeChange({ ...trade, giveCash: clampedCash(event.target.value, own.cash) })
-                }
-                type="number"
-                value={trade.giveCash}
-              />
-              <input
-                className="monopoly-trade-cash monopoly-trade-want-cash"
-                disabled={busy}
-                id="monopoly-trade-want-cash"
-                max={Math.max(tradeReceiver === null ? 0 : tradeReceiver.cash, 0)}
-                min={0}
-                onChange={(event) =>
-                  onTradeChange({
-                    ...trade,
-                    wantCash: clampedCash(
-                      event.target.value,
-                      tradeReceiver === null ? 0 : tradeReceiver.cash,
-                    ),
-                  })
-                }
-                type="number"
-                value={trade.wantCash}
-              />
-            </>
-          )}
-          {chrome}
-        </div>
+        {/* S3/S7 of monopoly-html-controls: the player with a seat reads the
+            chrome as visible HTML; the spectator keeps it clipped inside the
+            mirror, because their interface is the one the canvas paints. */}
+        {spectating ? (
+          <div className="monopoly-table-mirror">{chrome}</div>
+        ) : (
+          <div className="monopoly-controls">{chrome}</div>
+        )}
       </div>
     </section>
   )

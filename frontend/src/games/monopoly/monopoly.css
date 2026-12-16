@@ -1727,6 +1727,19 @@
   white-space: nowrap;
 }
 
+/* S3/S4 of ``monopoly-html-controls.md``: the player with a seat reads the
+   chrome as HTML, outside the clip. The grid that places it beside the board
+   lives with the hybrid layout at the end of this file. */
+.monopoly-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.6rem;
+  overflow-y: auto;
+  background: var(--monopoly-card);
+}
+
 /* S10: the zoom controls sit in the scene's corner, out of the board's way. */
 .monopoly-scene-zoom {
   position: absolute;
@@ -2049,5 +2062,76 @@
   .monopoly-persistent .monopoly-action {
     flex: 1 1 8rem;
     min-height: 2.75rem;
+  }
+}
+
+/* S4 of ``monopoly-html-controls.md``: the player's scene is a two-pane frame.
+   The board keeps its own column and the controls scroll beside it, so nothing
+   rides over the table. A spectator carries no ``monopoly-panel-hybrid`` class
+   and keeps the single-frame scene exactly as it was (S7). These rules come
+   last on purpose: the scene rules above set one box for the whole frame, and
+   the hybrid frame overrides them by order. */
+.monopoly-panel-hybrid .monopoly-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  gap: 0;
+}
+
+.monopoly-panel-hybrid .monopoly-table3d {
+  grid-column: 1;
+  grid-row: 1;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+}
+
+/* The keyboard turn controls belong to the board's column, so a focused button
+   never lands over the controls. */
+.monopoly-panel-hybrid .monopoly-scene-turns {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.monopoly-panel-hybrid .monopoly-controls {
+  grid-column: 2;
+  grid-row: 1;
+  height: 100%;
+  max-height: none;
+  padding: 0.75rem 0.9rem;
+  border-left: 1px solid color-mix(in srgb, var(--monopoly-board-line) 55%, transparent);
+}
+
+/* Narrow: the board on top as a square and the controls underneath in normal
+   flow, so the page itself is the scroll. */
+@media (max-width: 900px) {
+  .monopoly-panel-hybrid {
+    height: auto;
+    min-height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .monopoly-panel-hybrid .monopoly-scene {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    height: auto;
+  }
+
+  .monopoly-panel-hybrid .monopoly-table3d {
+    grid-column: 1;
+    grid-row: 1;
+    aspect-ratio: 1;
+    height: auto;
+  }
+
+  .monopoly-panel-hybrid .monopoly-controls {
+    grid-column: 1;
+    grid-row: 2;
+    height: auto;
+    overflow: visible;
+    padding: 0.75rem 0.75rem 2rem;
+    border-left: none;
+    border-top: 1px solid color-mix(in srgb, var(--monopoly-board-line) 55%, transparent);
   }
 }
