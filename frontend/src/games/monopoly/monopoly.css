@@ -116,13 +116,8 @@
   align-items: center;
   gap: 0.45rem;
   margin: 0;
-  padding: 0.3rem 0.75rem 0.3rem 0.4rem;
-  border: 2px solid var(--monopoly-card-line);
-  border-radius: 999px;
-  background: var(--monopoly-card);
   color: var(--monopoly-ink);
   font-size: 0.8rem;
-  box-shadow: 0 0.2rem 0.6rem rgb(36 31 46 / 12%);
 }
 
 /* A token chip, the same shape the board's pieces print on: a small rounded
@@ -158,10 +153,7 @@
 }
 
 /* A spectator has no seat to colour, so the chip drops the swatch on its own
-   (there is no tone to paint) and keeps the padding even. */
-.monopoly-seat-identity-name:only-child {
-  padding-left: 0.35rem;
-}
+   (there is no tone to paint). */
 
 /* ==========================================================================
    The capital (S1-S6 of ``monopoly-capital-bar.md``)
