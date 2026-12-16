@@ -21,7 +21,7 @@ import { PerspectiveCamera } from '@react-three/drei'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { Object3D } from 'three'
-import type { Group, PerspectiveCamera as ThreePerspectiveCamera } from 'three'
+import type { Group } from 'three'
 import { RoundedBox } from '@react-three/drei'
 import { BOARD, spaceAt } from '../board'
 import { buildingColour } from '../scenery'
@@ -41,7 +41,6 @@ import {
   BOARD_CENTER,
   isoCamera,
   cellCenter,
-  turnedPoint,
   centrePrintRotation,
   dragTurnRadians,
   nearestTurn,
@@ -85,9 +84,7 @@ const HOTEL_SIZE = { width: 0.38, height: 0.22, depth: 0.28 } as const
  * *which way* it turned. It is an exponential approach, so it never overshoots and
  * never needs a timeline.
  */
-/** How fast the camera settles over the followed piece, in e-folds per second. */
-const FOCUS_DAMPING = 8
-
+/** How fast the board settles into its turn, in e-folds per second. */
 const TURN_DAMPING = 10
 
 /**
@@ -409,50 +406,14 @@ function useDragToTurn({
  * one and its projection matrix is right by construction instead of by
  * remembering to update it.
  */
-function SeatCamera({
-  ownRef,
-  turnRef,
-  following,
-  reduced,
-  angle,
-  children,
-}: {
-  ownRef: RefObject<Point3 | null>
-  turnRef: RefObject<Point3 | null>
-  following: boolean
-  reduced: boolean
-  angle: number
-  children?: ReactNode
-}) {
+function SeatCamera({ children }: { children?: ReactNode }) {
   const size = useThree((state) => state.size)
-  const invalidate = useThree((state) => state.invalidate)
   const aspect = size.height === 0 ? 9 / 16 : size.width / size.height
   const placed = isoCamera(aspect)
-  const nodeRef = useRef<ThreePerspectiveCamera | null>(null)
-  const focusRef = useRef<{ x: number; z: number } | null>(null)
 
-  // The eye stays over the player's own piece, step by step while it walks;
-  // the angle and zoom never change (isoCamera only translates). A spectator
-  // follows the seat on turn instead, and reduced motion snaps without easing.
-  useFrame((_, delta) => {
-    const node = nodeRef.current
-    if (node === null) return
-    const raw =
-      (following ? ownRef.current ?? turnRef.current : turnRef.current) ?? BOARD_CENTER
-    // The focus refs live in board coordinates; the table's turn moves the piece
-    // in the world, so the eye follows the turned point.
-    const target = turnedPoint(raw, angle)
-    if (focusRef.current === null) focusRef.current = { x: target.x, z: target.z }
-    const focus = focusRef.current
-    const factor = reduced ? 1 : 1 - Math.exp(-FOCUS_DAMPING * delta)
-    focus.x += (target.x - focus.x) * factor
-    focus.z += (target.z - focus.z) * factor
-    const placedNow = isoCamera(aspect, { x: focus.x, y: 0, z: focus.z })
-    node.position.set(placedNow.position.x, placedNow.position.y, placedNow.position.z)
-    node.rotation.set(placedNow.rotation.x, placedNow.rotation.y, 0, placedNow.rotation.order)
-    if (Math.hypot(target.x - focus.x, target.z - focus.z) > 0.002) invalidate()
-  })
-
+  // The eye never pans: it stands over the board's middle and looks straight at
+  // it. Sliding it to a piece pushed corners of this board out of the frame. What
+  // moves is the board itself, turned on the table by ``FollowTurn`` or by hand.
   return (
     <PerspectiveCamera
       far={200}
@@ -461,7 +422,6 @@ function SeatCamera({
       makeDefault
       near={0.1}
       position={[placed.position.x, placed.position.y, placed.position.z]}
-      ref={nodeRef}
       rotation={[placed.rotation.x, placed.rotation.y, 0, placed.rotation.order]}
     >
       {children}
@@ -1045,7 +1005,6 @@ export function MonopolyTable3D({
   /** Adds the radians a drag turned the table by, committed on release (X7). */
   onTurnBy?: (radians: number) => void
 }) {
-  const reduced = usePrefersReducedMotion()
   // The automatic turn (X11): what the board faces on its own, whether it is still
   // following, and where the eye is right now. Refs and not state: they change per
   // frame, and React has nothing to say about a camera's angle.
@@ -1095,14 +1054,7 @@ export function MonopolyTable3D({
         {/* The reference photograph is a board on a pale surface: the wood is
             gone, and the background is white so the board is the object. */}
         <color args={['#ffffff']} attach="background" />
-        <SeatCamera
-          angle={angle}
-          following={match.view.you !== undefined}
-          ownRef={ownPointRef}
-          reduced={reduced}
-          turnRef={followPointRef}
-        >
-        </SeatCamera>
+        <SeatCamera />
         <FollowTurn
           angle={angle}
           autoRef={autoRef}
