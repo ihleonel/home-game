@@ -25,22 +25,15 @@ import type { Group, PerspectiveCamera as ThreePerspectiveCamera } from 'three'
 import { RoundedBox } from '@react-three/drei'
 import { BOARD, spaceAt } from '../board'
 import { buildingColour } from '../scenery'
-import { HUD_PALETTE } from '../hud/hudTokens'
 import { badgeTexture } from './badgeTexture'
-import { formatMoney } from '../display'
-import { buildHud, commandOffered, pressedHud } from '../hud/hud'
-import { bounceCurve, popupRise } from '../hud/hudMotion'
-import type { HudPress } from '../hud/hud'
-import { buildHudDialog, dialogPress } from '../hud/hudDialog'
-import { hudAt, hudFrame, hudPoint } from '../hud/hudSurface'
-import { hudTexture } from '../hud/hudTexture'
-import { paintsCanvasHud } from './canvasHud'
 import { plaqueTexture } from './plaqueTexture'
 import { BOARD_TOP, SLAB_THICKNESS } from './consolePlace'
 
 /** How thick one printed tile stands above the slab, and the face pieces stand on. */
 const CELL_RISE = 0.045
 const CELL_TOP = BOARD_TOP + CELL_RISE
+/** The gold ring that marks whose turn it is (the turn ring under a piece). */
+const TURN_GOLD = '#ffc93c'
 import { GRID_SIZE, spaceSide } from '../grid'
 import type { MatchState } from '../../registry'
 import type { MonopolyDecks, MonopolyPlayer, MonopolyView } from '../view'
@@ -55,15 +48,6 @@ import {
   turnToFace,
 } from './camera'
 import type { Point3 } from './camera'
-import type { MonopolyPane } from '../panes'
-import {
-  EMPTY_TRADE_DRAFT,
-  applyTradePress,
-  composeTradeValue,
-  tradeCandidates,
-  tradePressFromId,
-} from '../trade'
-import type { MonopolyTradeDraft } from '../trade'
 import { toTexture } from './canvasTexture'
 import { DICE_TOTAL_MS } from './dice'
 import { Dice3D } from './Dice3D'
@@ -486,150 +470,6 @@ function SeatCamera({
 }
 
 /**
- * The screen-space HUD as a fullscreen quad in front of the camera (T10 of
- * ``monopoly-go-look.md``): the same WebGL canvas, depth test off so it always
- * covers the scene, and a press only stops there when it lands on a HUD piece.
- */
-function HudOverlay({
-  match,
-  pane,
-  busy,
-  cash,
-  trade,
-  tradeOpen,
-  selected,
-  onPress,
-  onDialogAction,
-}: {
-  match: MatchState<MonopolyView>
-  pane: MonopolyPane
-  busy: boolean
-  cash?: number
-  trade: MonopolyTradeDraft
-  tradeOpen: boolean
-  selected: number | null
-  onPress: (press: HudPress) => void
-  onDialogAction: (actionId: string) => void
-}) {
-  const size = useThree((state) => state.size)
-  const camera = useThree((state) => state.camera) as ThreePerspectiveCamera
-  const invalidate = useThree((state) => state.invalidate)
-  const reduced = usePrefersReducedMotion()
-  const aspect = size.height === 0 ? 9 / 16 : size.width / size.height
-  const frame = useMemo(() => hudFrame(aspect), [aspect])
-  const [press, setPress] = useState<{ id: string; start: number } | null>(null)
-  const [popup, setPopup] = useState<{ text: string; start: number } | null>(null)
-  const [pressOffset, setPressOffset] = useState(0)
-  const [rise, setRise] = useState(0)
-  const lastCash = useRef<number | undefined>(cash)
-
-  useEffect(() => {
-    const previous = lastCash.current
-    lastCash.current = cash
-    if (reduced || cash === undefined || previous === undefined || cash === previous) return
-    const delta = cash - previous
-    setPopup({
-      text: `${delta > 0 ? '+' : '−'}${formatMoney(Math.abs(delta))}`,
-      start: performance.now(),
-    })
-  }, [cash, reduced])
-
-  useFrame(() => {
-    const now = performance.now()
-    let active = false
-    if (press !== null) {
-      const elapsed = now - press.start
-      if (elapsed >= 160) {
-        setPress(null)
-        setPressOffset(0)
-      } else {
-        setPressOffset(reduced ? 0 : bounceCurve(elapsed, 160) * 6)
-        active = true
-      }
-    }
-    if (popup !== null) {
-      const elapsed = now - popup.start
-      if (elapsed >= 700) {
-        setPopup(null)
-        setRise(1)
-      } else {
-        setRise(reduced ? 1 : popupRise(elapsed, 700))
-        active = true
-      }
-    }
-    if (active) invalidate()
-  })
-
-  const popupState = popup === null ? undefined : { text: popup.text, rise }
-  const base = useMemo(
-    () => buildHud({ match, pane, busy, cash, frame, popup: popupState, tradeOpen, selected }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [match, pane, busy, cash, frame, popupState?.text, popupState?.rise, tradeOpen, selected],
-  )
-  const dialog = useMemo(
-    () => buildHudDialog({ match, trade, tradeOpen, busy, frame }),
-    [match, trade, tradeOpen, busy, frame],
-  )
-  const pressId = press?.id
-  const screen = useMemo(
-    () => ({
-      elements: [...base.elements, ...(dialog?.elements ?? [])].map((entry) =>
-        pressId !== undefined && entry.id === pressId ? { ...entry, pressOffset } : entry,
-      ),
-    }),
-    [base, dialog, pressId, pressOffset],
-  )
-  const key = useMemo(() => JSON.stringify(screen), [screen])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const texture = useMemo(() => hudTexture(screen, frame), [key, frame.width, frame.height])
-  useEffect(() => () => texture.dispose(), [texture])
-  const height = 2 * Math.tan((camera.fov * Math.PI) / 360)
-  return (
-    <mesh
-      frustumCulled={false}
-      onClick={(event) => {
-        if (event.uv === undefined) return
-        const point = hudPoint(
-          { x: event.uv.x * size.width, y: (1 - event.uv.y) * size.height },
-          size,
-        )
-        if (dialog !== null) {
-          const actionId = dialogPress(dialog, point)
-          if (actionId !== null) {
-            event.stopPropagation()
-            if (!reduced) setPress({ id: actionId, start: performance.now() })
-            onDialogAction(actionId)
-            return
-          }
-          if (hudAt(dialog, point) !== null) {
-            // The modal swallows presses on its veil so the scene behind stays still.
-            event.stopPropagation()
-            return
-          }
-        }
-        const press = pressedHud(base, point)
-        if (press === null) return
-        event.stopPropagation()
-        const hitId = hudAt(base, point)?.id
-        if (!reduced && hitId !== undefined) setPress({ id: hitId, start: performance.now() })
-        onPress(press)
-      }}
-      position={[0, 0, -1]}
-      renderOrder={45}
-    >
-      <planeGeometry args={[height * aspect, height]} />
-      <meshBasicMaterial
-        depthTest={false}
-        depthWrite={false}
-        map={texture}
-        toneMapped={false}
-        transparent
-      />
-    </mesh>
-  )
-}
-
-/**
  * The light that casts the shadows, aimed at the middle of the board (X4).
  *
  * It used to keep three's default target at the world origin while standing at
@@ -1010,8 +850,8 @@ function Tokens({
               <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
                 <torusGeometry args={[0.5, 0.065, 12, 32]} />
                 <meshStandardMaterial
-                  color={HUD_PALETTE.gold}
-                  emissive={HUD_PALETTE.gold}
+                  color={TURN_GOLD}
+                  emissive={TURN_GOLD}
                   emissiveIntensity={0.45}
                   roughness={0.4}
                 />
@@ -1185,36 +1025,11 @@ export function MonopolyTable3D({
   onSelect,
   angle = 0,
   onTurnBy,
-  busy = false,
-  pane = 'tablero',
-  onViewChange,
-  onAction,
-  trade = EMPTY_TRADE_DRAFT,
-  tradeOpen = false,
-  onTradeChange,
-  onTradeOpenChange,
-  cash,
 }: {
   match: MatchState<MonopolyView>
   seat: number
   selected: number | null
   onSelect: (index: number) => void
-  /** The section on screen: the HUD tabs mark it and the overlay prints it. */
-  pane?: MonopolyPane
-  /** Opens another section when its HUD tab is pressed. */
-  onViewChange?: (next: MonopolyPane) => void
-  /** Whether a submission is in flight, which greys every action row. */
-  busy?: boolean
-  /** Submits the action a press on the actions plate resolved to. */
-  onAction?: (name: string, value: string | null) => void
-  /** The trade draft as the panel holds it (S3, T13). */
-  trade?: MonopolyTradeDraft
-  /** Whether the elevated trade plate is open. */
-  tradeOpen?: boolean
-  onTradeChange?: (next: MonopolyTradeDraft) => void
-  onTradeOpenChange?: (open: boolean) => void
-  /** The cash the panel currently shows (animated), when it overrides the view. */
-  cash?: number
   /**
    * How far the table has been turned, in radians, clockwise (V3, X7).
    *
@@ -1260,38 +1075,6 @@ export function MonopolyTable3D({
     onSelect(index)
   }
 
-  // What a press on a modal row asks for (T14): trade rows go through the
-  // pure trade transitions, the auction and card rows are server commands.
-  const handleDialogAction = (actionId: string): void => {
-    const tradePress = tradePressFromId(actionId)
-    if (tradePress !== null) {
-      if (tradePress.kind === 'close') {
-        onTradeOpenChange?.(false)
-        return
-      }
-      if (tradePress.kind === 'send') {
-        const composed = composeTradeValue(trade)
-        if (composed !== null && commandOffered(match.view, 'propose', null)) {
-          onAction?.('propose', composed)
-        }
-        return
-      }
-      if (tradePress.kind === 'cash') {
-        const id =
-          tradePress.side === 'give' ? 'monopoly-trade-give-cash' : 'monopoly-trade-want-cash'
-        document.getElementById(id)?.focus()
-        return
-      }
-      onTradeChange?.(applyTradePress(trade, tradeCandidates(match.view), tradePress))
-      return
-    }
-    const at = actionId.indexOf(':')
-    const name = at === -1 ? actionId : actionId.slice(0, at)
-    const value = at === -1 ? null : actionId.slice(at + 1)
-    if (!commandOffered(match.view, name, value)) return
-    onAction?.(name, value)
-  }
-
   return (
     <div aria-hidden="true" className="monopoly-table3d" {...turning.handlers}>
       {/*
@@ -1319,33 +1102,6 @@ export function MonopolyTable3D({
           reduced={reduced}
           turnRef={followPointRef}
         >
-          {paintsCanvasHud(match.view) && (
-            <HudOverlay
-              busy={busy}
-              cash={cash}
-              match={match}
-              onPress={(press) => {
-                if (press === null) return
-                if (press.kind === 'pane') {
-                  onViewChange?.(press.pane)
-                  return
-                }
-                if (press.name === 'trade' && press.value === 'open') {
-                  onTradeOpenChange?.(true)
-                  return
-                }
-                // A stale press (double tap, or a screen from before the last
-                // poll) is dropped instead of earning a rejected play.
-                if (!commandOffered(match.view, press.name, press.value)) return
-                onAction?.(press.name, press.value)
-              }}
-              onDialogAction={handleDialogAction}
-              pane={pane}
-              selected={selected}
-              trade={trade}
-              tradeOpen={tradeOpen}
-            />
-          )}
         </SeatCamera>
         <FollowTurn
           angle={angle}

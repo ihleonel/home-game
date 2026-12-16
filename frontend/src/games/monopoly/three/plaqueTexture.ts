@@ -4,8 +4,7 @@
  */
 
 import type { CanvasTexture } from 'three'
-import { roundedPath } from '../hud/hudInk'
-import { HUD_FONT_STACK, HUD_PALETTE } from '../hud/hudTokens'
+import { PLATE_FONT_STACK, PLATE_PALETTE, roundedPath } from './canvasInk'
 import { toTexture } from './canvasTexture'
 
 export const PLAQUE_SIZE = { width: 512, height: 112 }
@@ -14,12 +13,12 @@ export const PLAQUE_SIZE = { width: 512, height: 112 }
 export function paintPlaque(ctx: CanvasRenderingContext2D): void {
   const { width, height } = PLAQUE_SIZE
   roundedPath(ctx, { x: 4, y: 4, width: width - 8, height: height - 8 }, 26)
-  ctx.fillStyle = HUD_PALETTE.red
+  ctx.fillStyle = PLATE_PALETTE.red
   ctx.fill()
   ctx.lineWidth = 8
   ctx.strokeStyle = '#ffffff'
   ctx.stroke()
-  ctx.font = `900 ${74}px ${HUD_FONT_STACK}`
+  ctx.font = `900 ${74}px ${PLATE_FONT_STACK}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = '#ffffff'

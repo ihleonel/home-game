@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HUD_PALETTE } from '../hud/hudTokens'
+import { PLATE_PALETTE } from './canvasInk'
 import { RecordingContext } from './recordingContext'
 import { PLAQUE_SIZE, paintPlaque } from './plaqueTexture'
 
@@ -9,7 +9,7 @@ describe('paintPlaque, the board wordmark', () => {
     paintPlaque(ctx as unknown as CanvasRenderingContext2D)
     const word = ctx.of('fillText')[0]
 
-    expect(ctx.of('fill').some((call) => call.ink === HUD_PALETTE.red)).toBe(true)
+    expect(ctx.of('fill').some((call) => call.ink === PLATE_PALETTE.red)).toBe(true)
     expect(word?.text).toBe('MONOPOLY')
     expect(word?.ink).toBe('#ffffff')
     expect(word?.args.slice(0, 2)).toEqual([PLAQUE_SIZE.width / 2, PLAQUE_SIZE.height / 2 + 4])
