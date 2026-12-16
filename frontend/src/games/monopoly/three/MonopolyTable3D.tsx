@@ -583,8 +583,16 @@ function Cells({
               rotation={[-Math.PI / 2, 0, 0]}
             >
               <planeGeometry args={[CELL_PLANE, CELL_PLANE]} />
+              {/* The box below tops out at exactly CELL_TOP, so the printed plane
+                  is coplanar with it and the two fight for the depth buffer:
+                  cream triangles eat into the band and the icon on some cells.
+                  The polygon offset pushes the printed face forward in depth,
+                  the same trick the slab already uses against the cells. */}
               <meshStandardMaterial
                 map={faces.get(space.index)}
+                polygonOffset
+                polygonOffsetFactor={-2}
+                polygonOffsetUnits={-2}
                 roughness={0.86}
                 // A tapped cell is the one the detail layer is showing, so it is
                 // the one that may look pressed.
