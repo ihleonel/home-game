@@ -339,6 +339,54 @@
 /* S5: the count is decoration. With less motion asked for, the numbers still
    move (the hook jumps straight to the new amount) and these two flourishes
    stop; the badge keeps its colour and its sign, so nothing is lost. */
+/* The wait while the viewer's piece is still on its way (arrival gate). It holds
+   the place of the purchase deed, so it borrows the card surface of the blocks
+   around it. The dots are static under reduced motion; they stay visible. */
+.monopoly-arrival {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--monopoly-card-line);
+  border-radius: 0.75rem;
+  background: var(--monopoly-card);
+  color: var(--monopoly-ink-soft);
+}
+
+.monopoly-arrival-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--monopoly-ink-soft);
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .monopoly-arrival-dot {
+    animation: monopoly-arrival-pulse 900ms ease-in-out infinite;
+  }
+
+  .monopoly-arrival-dot:nth-child(2) {
+    animation-delay: 150ms;
+  }
+
+  .monopoly-arrival-dot:nth-child(3) {
+    animation-delay: 300ms;
+  }
+}
+
+@keyframes monopoly-arrival-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .monopoly-panel [data-cash-trend],
   .monopoly-cash-change {

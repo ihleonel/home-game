@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement, ReactNode, RefObject, UIEvent } from 'react'
 import type { MatchRendererProps, MatchState } from '../registry'
 import { isPurchasable, spaceAt } from './board'
@@ -51,6 +51,9 @@ import type { MonopolyPane } from './panes'
 import { MonopolyTable3D } from './three/MonopolyTable3D'
 import { QUARTER_TURN } from './three/camera'
 import { usePrefersReducedMotion } from './three/useReducedMotion'
+import { walkPlan } from './three/walk'
+import { arrivalPhase } from './arrival'
+import type { ArrivalPhase } from './arrival'
 import './monopoly.css'
 import type {
   MonopolyAction,
@@ -402,6 +405,24 @@ function deedDialog(
       model={deedCardModel(space)}
       onAction={onAction}
     />
+  )
+}
+
+/**
+ * The wait shown while the viewer's piece is on its way to the cell (arrival
+ * gate).
+ *
+ * It sits where the purchase deed would go, so the player sees the table is
+ * busy instead of an empty strip. It has no visible text: the label is the
+ * accessible name, and the three dots are decoration.
+ */
+function arrivalLoader(): ReactElement {
+  return (
+    <div className="monopoly-arrival" role="status" aria-label="Tu ficha se está moviendo">
+      <span className="monopoly-arrival-dot" aria-hidden="true" />
+      <span className="monopoly-arrival-dot" aria-hidden="true" />
+      <span className="monopoly-arrival-dot" aria-hidden="true" />
+    </div>
   )
 }
 
@@ -978,6 +999,14 @@ type MonopolyPanelLayoutProps = {
    * Without it the strip prints the amounts the view published.
    */
   capital?: CapitalStrip
+  /**
+   * Where the viewer's own piece is in its move (the arrival gate).
+   *
+   * Anything the cell gives -- the deed, the drawn card, the auction -- is kept
+   * off the page until the piece has landed, and a loader holds the place while
+   * it travels. The wrapper owns the clock; without it the layout is landed.
+   */
+  arrival?: ArrivalPhase
 }
 
 /**
@@ -1002,9 +1031,11 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
   const [angle, setAngle] = useState(0)
   const rollsScroll = useRollsScroll(match.view.rolls)
   const capital = useCashMotion(match.view.players, match)
+  const arrival = useOwnArrival(match)
   return (
     <MonopolyPanelLayout
       match={match}
+      arrival={arrival}
       busy={busy}
       onAction={onAction}
       selected={selected}
@@ -1030,6 +1061,63 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
       capital={capital}
     />
   )
+}
+
+/**
+ * Whether the viewer's own piece is still travelling to the cell it landed on
+ * (the arrival gate).
+ *
+ * A roll response already names the destination, but the figure on the table
+ * falls with the dice and walks there first, so the panel waits for the same
+ * moment the scene does (``arrivalPhase``). The first position the screen sees
+ * is only recorded: a rejoin mid-match must not wait for a move that happened
+ * before it arrived. A spectator, a seat the roster cannot find, or reduced
+ * motion (the figure does not animate) never waits and always reads
+ * ``arrived``.
+ *
+ * The run lives in a frame loop that the effect's cleanup cancels, so a new move
+ * restarts the wait instead of stacking a second one. Every effect run sets the
+ * phase, including the ones that start no run, so no stale phase survives.
+ */
+function useOwnArrival(match: MatchState<MonopolyView>): ArrivalPhase {
+  const reduced = usePrefersReducedMotion()
+  const { view } = match
+  const ownPosition =
+    view.you === undefined
+      ? undefined
+      : view.players.find((player) => player.seat === view.you)?.position
+  const [phase, setPhase] = useState<ArrivalPhase>('arrived')
+  const previous = useRef<number | undefined>(undefined)
+
+  useLayoutEffect(() => {
+    const before = previous.current
+    previous.current = ownPosition
+    const plan =
+      reduced || before === undefined || ownPosition === undefined
+        ? null
+        : walkPlan(before, ownPosition)
+    if (plan === null) {
+      setPhase('arrived')
+      return
+    }
+
+    const startedAt = performance.now()
+    let current: ArrivalPhase = 'rolling'
+    let frame = 0
+    setPhase('rolling')
+    const tick = (): void => {
+      const next = arrivalPhase(performance.now() - startedAt, plan)
+      if (next !== current) {
+        current = next
+        setPhase(next)
+      }
+      if (next !== 'arrived') frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [ownPosition, reduced])
+
+  return reduced ? 'arrived' : phase
 }
 
 /**
@@ -1287,8 +1375,16 @@ export function MonopolyPanelLayout({
   sceneRotation,
   rollsScroll,
   capital,
+  arrival = 'arrived',
 }: MonopolyPanelLayoutProps) {
   const { view } = match
+  // While the piece is still on its way, the cell's outcome stays hidden: the
+  // centre strip gets a copy of the match without the drawn card and the open
+  // auction, so it cannot print them either.
+  const landed = arrival === 'arrived'
+  const centreMatch: MatchState<MonopolyView> = landed
+    ? match
+    : { ...match, view: { ...view, last_card: null, auction: null } }
   const own = view.you ? view.players.find((player) => player.seat === view.you) ?? null : null
   /**
    * Whether this screen holds no seat (S3 of ``monopoly-roll-history.md``).
@@ -1313,11 +1409,14 @@ export function MonopolyPanelLayout({
       ? (match.roster.find((entry) => entry.seat_id === view.you)?.game_marker ?? '')
       : ''
   const canPropose = view.actions.some((action) => action.name === 'propose')
-  const deedOpen = deedPurchase(view, spectating) !== null
+  const purchaseOpen = deedPurchase(view, spectating) !== null
+  // A deed held back by the arrival gate counts as closed: no deed-open layout
+  // while the piece is travelling.
+  const deedOpen = landed && purchaseOpen
   const genericActions = view.actions.filter(
     (action) =>
       !PANEL_OWNED_ACTIONS.has(action.name) &&
-      !(deedOpen && PURCHASE_ACTIONS.has(action.name)),
+      !(purchaseOpen && PURCHASE_ACTIONS.has(action.name)),
   )
   const openOffers = (view.offers ?? []).length
   const debt = view.phase === 'raising_cash' ? view.debt : null
@@ -1495,7 +1594,7 @@ export function MonopolyPanelLayout({
         whichever view is open they are on screen: changing view can never hide
         an obligation the seat still has to answer.
       */}
-      {deedDialog(view, busy, onAction, spectating)}
+      {landed ? deedDialog(view, busy, onAction, spectating) : arrival === 'moving' && arrivalLoader()}
 
       {(debt !== null || stripButtons.length > 0) && (
         <div className="monopoly-persistent">
@@ -1534,7 +1633,7 @@ export function MonopolyPanelLayout({
           /* With a scene the board is the canvas, so the tab carries the facts
              the player would otherwise lose: turn, last roll, card, auction and
              the tapped space. */
-          <MonopolyTableCentre match={match} placement="strip" selected={selected} />
+          <MonopolyTableCentre match={centreMatch} placement="strip" selected={selected} />
         ),
       )}
 
@@ -1626,11 +1725,11 @@ export function MonopolyPanelLayout({
             </div>
           )}
 
-          {view.auction !== null && auctionBlock(view.auction, match)}
+          {landed && view.auction !== null && auctionBlock(view.auction, match)}
         </>,
       )}
 
-      {cardDialog(view, busy, onAction)}
+      {landed && cardDialog(view, busy, onAction)}
     </>
   )
 

@@ -7,6 +7,7 @@ import type { MatchState } from '../registry'
 import { BOARD } from './board'
 import { inkPath } from './figurePath'
 import { SEAT_TONES } from './display'
+import type { ArrivalPhase } from './arrival'
 import { MonopolyPanel, MonopolyPanelLayout } from './MonopolyPanel'
 import type { CapitalStrip } from './MonopolyPanel'
 import type { MonopolyPane } from './panes'
@@ -92,6 +93,7 @@ type LayoutOptions = {
   sceneRotation?: { angle: number; onRotate: (direction: 1 | -1) => void }
   selected?: number | null
   capital?: CapitalStrip
+  arrival?: ArrivalPhase
 }
 
 function layoutProps(rawView: MonopolyView, options: LayoutOptions = {}): LayoutProps {
@@ -108,6 +110,7 @@ function layoutProps(rawView: MonopolyView, options: LayoutOptions = {}): Layout
     boardScene: options.boardScene,
     sceneRotation: options.sceneRotation,
     capital: options.capital,
+    arrival: options.arrival,
   }
 }
 
@@ -2345,5 +2348,117 @@ describe('the purchase deed dialog', () => {
     const rawView = purchaseView({ you: undefined })
     expect(elementsWithClass(rawView, 'monopoly-deed', {})).toHaveLength(0)
     expect(panelMarkup(rawView)).not.toContain('TÍTULO DE PROPIEDAD')
+  })
+})
+
+describe('the arrival gate', () => {
+  const BUY = 'Comprar'
+  const buy = { name: 'buy', prompt: BUY, options: [] as string[], freeform: false }
+  const decline = { name: 'decline', prompt: 'No Comprar', options: [] as string[], freeform: false }
+  const CARD = {
+    kind: 'card' as const,
+    deck: 'chance',
+    id: 'chance-13',
+    title: 'Multa por exceso de velocidad: $15.',
+  }
+  const confirm = {
+    name: 'confirm_card',
+    prompt: 'Aceptá la carta.',
+    options: [] as string[],
+    freeform: false,
+  }
+
+  function purchaseView(): MonopolyView {
+    return view({
+      phase: 'awaiting_decision',
+      pending: { kind: 'purchase', space: 39 },
+      actions: [buy, decline],
+    })
+  }
+
+  function cardView(): MonopolyView {
+    return view({
+      phase: 'awaiting_decision',
+      pending: CARD,
+      last_card: { deck: CARD.deck, id: CARD.id, title: CARD.title },
+      actions: [confirm],
+    })
+  }
+
+  /** A settled table: the last card is still on the table and an auction is open. */
+  function settledView(): MonopolyView {
+    return view({
+      last_roll: [3, 4],
+      last_card: { deck: CARD.deck, id: CARD.id, title: CARD.title },
+      auction: { space: 3, high_bid: 70, high_bidder: 'seat-1', waiting_for: ['seat-0'] },
+    })
+  }
+
+  it('keeps the purchase deed off the page while the arrival is rolling', () => {
+    const rawView = purchaseView()
+
+    expect(elementsWithClass(rawView, 'monopoly-deed', { arrival: 'rolling' })).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-deed', { arrival: 'arrived' })).toHaveLength(1)
+  })
+
+  it('keeps the purchase deed off the page while the arrival is moving', () => {
+    const rawView = purchaseView()
+
+    expect(elementsWithClass(rawView, 'monopoly-deed', { arrival: 'moving' })).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-deed', { arrival: 'arrived' })).toHaveLength(1)
+  })
+
+  it('keeps the drawn card dialog off the page while the arrival is moving', () => {
+    const rawView = cardView()
+
+    expect(elementsWithClass(rawView, 'monopoly-modal-card', { arrival: 'moving' })).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-modal-card', { arrival: 'arrived' })).toHaveLength(1)
+  })
+
+  it('keeps the last-card strip and the auction block off the page while the arrival is moving', () => {
+    const rawView = settledView()
+    const moving: LayoutOptions = { boardScene: <span>escena</span>, arrival: 'moving' }
+    const arrived: LayoutOptions = { boardScene: <span>escena</span>, arrival: 'arrived' }
+
+    expect(elementsWithClass(rawView, 'monopoly-card', moving)).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-auction', { arrival: 'moving' })).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-card', arrived)).toHaveLength(1)
+    expect(elementsWithClass(rawView, 'monopoly-auction', { arrival: 'arrived' })).toHaveLength(1)
+  })
+})
+
+describe('the arrival loader', () => {
+  const LOADER_LABEL = 'Tu ficha se está moviendo'
+
+  function purchaseView(): MonopolyView {
+    return view({
+      phase: 'awaiting_decision',
+      pending: { kind: 'purchase', space: 39 },
+      actions: [
+        { name: 'buy', prompt: 'Comprar', options: [], freeform: false },
+        { name: 'decline', prompt: 'No Comprar', options: [], freeform: false },
+      ],
+    })
+  }
+
+  it('shows one status loader with its label while the figure is moving', () => {
+    const loaders = elementsWithClass(purchaseView(), 'monopoly-arrival', { arrival: 'moving' })
+
+    expect(loaders).toHaveLength(1)
+    expect((loaders[0].props as { role?: string }).role).toBe('status')
+    expect((loaders[0].props as { 'aria-label'?: string })['aria-label']).toBe(LOADER_LABEL)
+  })
+
+  it('shows no loader while the dice are still rolling', () => {
+    expect(
+      elementsWithClass(purchaseView(), 'monopoly-arrival', { arrival: 'rolling' }),
+    ).toHaveLength(0)
+  })
+
+  it('shows no loader once the figure has landed, with or without the prop', () => {
+    expect(
+      elementsWithClass(purchaseView(), 'monopoly-arrival', { arrival: 'arrived' }),
+    ).toHaveLength(0)
+    expect(elementsWithClass(purchaseView(), 'monopoly-arrival')).toHaveLength(0)
   })
 })
