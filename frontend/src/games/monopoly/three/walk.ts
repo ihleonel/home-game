@@ -26,7 +26,7 @@ export const WALK_STEP_MS = 300
 export const WALK_MAX_STEPS = 12
 
 /** How high above the board the piece rises in the middle of a step, in cells. */
-export const WALK_HOP = 0.18
+export const WALK_HOP = 0.6
 
 /** How long a single jump takes, in ms. */
 export const JUMP_MS = 420
