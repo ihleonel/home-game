@@ -14,22 +14,40 @@
   --monopoly-surface: #fbf6ea;
   --monopoly-paper: #fdfbf4;
   --monopoly-band-empty: #efe7d6;
-  /* S10 of ``monopoly-view-switcher.md``: the fun palette. The chrome is a sunny
-     cream, everything the player acts on wears the brand red and money wears the
-     dollar green, so the match screen reads as the game's box instead of as a
-     plain form. ``--monopoly-chrome`` and ``--monopoly-card`` are deliberately
+  /* S10 of ``monopoly-view-switcher.md``: the fun palette. The chrome is a
+     neutral cream (it was a sunny butter until the view strip stopped wearing
+     colour), everything the player acts on wears the brand red and money wears
+     the dollar green, so the match screen reads as the game's box instead of as
+     a plain form. ``--monopoly-chrome`` and ``--monopoly-card`` are deliberately
      new tokens: reusing ``--monopoly-surface`` / ``--monopoly-paper`` would have
      repainted the board's cells and its centre as well, and this increment does
      not touch the board's own skin. Every text/background pair these tokens
      create is measured against WCAG AA in the increment's evidence (S11): 35
      pairs, and the worst is 5.39:1. */
-  --monopoly-chrome: #ffeec4;
+  --monopoly-chrome: #f8f5ec;
+  /* The view strip is navigation, not a call to action, so it wears the ink
+     scale and no brand hue: the brand red stays on the panel frame and on the
+     primary buttons, which is what makes it read as action at all. Measured
+     against ``--monopoly-chrome`` and ``--monopoly-card``: idle label 5.14:1 /
+     5.50:1, open label 14.71:1 / 15.77:1, idle label over its hover wash
+     4.91:1 (WCAG AA). */
+  --monopoly-nav-line: var(--monopoly-card-line);
+  --monopoly-nav-ink-idle: #6a6579;
+  --monopoly-nav-ink-on: #22202b;
+  --monopoly-nav-hover: #f4f0e4;
+  /* The waiting count is information, not a call to action, so its pill is a
+     wash of the nav hairline instead of the brand. Measured: 9.30:1 for the
+     idle pill, 15.77:1 for the open one (WCAG AA). */
+  --monopoly-nav-badge-bg: #eae5d8;
+  --monopoly-nav-badge-ink: #3a3646;
   --monopoly-card: #fffdf7;
-  --monopoly-card-line: #e8c886;
+  /* The rule every block in the panel carries. It was butter (``#e8c886``) while
+     the chrome was butter too; with the chrome neutral it is the app's hairline,
+     which is the same value the view strip draws under its tabs. */
+  --monopoly-card-line: #ded8c9;
   --monopoly-brand: #c8102e;
   --monopoly-brand-ink: #fffdf6;
   --monopoly-brand-soft: #fbdde2;
-  --monopoly-fun-yellow: #ffd21f;
   --monopoly-money: #0f7038;
   /* The colour of money leaving a seat. Deliberately not ``--monopoly-brand``:
      the brand red marks what the player can act on, and a rent paid is not an
@@ -349,50 +367,70 @@
 .monopoly-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
-  border-bottom: 2px solid var(--monopoly-brand);
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--monopoly-nav-line);
 }
 
-/* S10: a closed tab is a soft butter, the open one is the brand, so which view
-   is on screen is told by the fill, the label colour and the weight at once and
-   never by the hue alone (S13). */
+/* Which view is on screen is told by the label colour and its weight plus the
+   2px rule under the open tab, and never by a fill or by the hue alone (S13).
+   The strip carries no box, so it reads as a section list and not as a row of
+   buttons competing with the primary action below it. */
 .monopoly-tab {
-  border: 1px solid var(--monopoly-card-line);
-  border-bottom: none;
-  border-radius: 0.5rem 0.5rem 0 0;
-  padding: 0.45rem 0.9rem;
-  background: color-mix(in srgb, var(--monopoly-fun-yellow) 45%, var(--monopoly-card));
-  color: var(--monopoly-ink);
+  position: relative;
+  border: 0;
+  border-radius: 0.35rem 0.35rem 0 0;
+  padding: 0.55rem 0.35rem;
+  background: transparent;
+  color: var(--monopoly-nav-ink-idle);
   font-size: 0.85rem;
-  font-weight: 750;
+  font-weight: 600;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.monopoly-tab:hover {
+  background: var(--monopoly-nav-hover);
+  color: var(--monopoly-nav-ink-on);
 }
 
 .monopoly-tab[aria-selected='true'] {
-  border-color: var(--monopoly-brand);
-  background: var(--monopoly-brand);
-  color: var(--monopoly-brand-ink);
-  font-weight: 800;
+  color: var(--monopoly-nav-ink-on);
+  font-weight: 700;
+}
+
+.monopoly-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--monopoly-nav-ink-on);
 }
 
 /* S6: the offers waiting in the table view, so a view change never leaves an
    offer nobody saw. The number is decoration -- the tab's accessible name
    carries the same fact -- which is why it is marked ``aria-hidden``. */
 .monopoly-tab-badge {
+  display: inline-block;
+  min-width: 1.35rem;
   margin-left: 0.4rem;
-  padding: 0 0.3rem;
+  padding: 0.05rem 0.4rem;
   border-radius: 999px;
-  background: var(--monopoly-brand);
-  color: var(--monopoly-brand-ink);
+  background: var(--monopoly-nav-badge-bg);
+  color: var(--monopoly-nav-badge-ink);
   font-size: 0.7rem;
-  font-weight: 800;
+  font-weight: 700;
+  text-align: center;
+  /* The count moves as offers arrive, so the digits keep one width and the
+     pill keeps a floor: the tab's label never shifts by a pixel. */
+  font-variant-numeric: tabular-nums;
 }
 
 /* The badge lives on its own tab, so it has to invert when that tab is the open
-   one: brand on ink rather than ink on brand, which is the same 5.78:1 pair the
-   other way round. */
+   one: paper on ink rather than ink on paper, which is the same 15.77:1 pair
+   the other way round. */
 .monopoly-tab[aria-selected='true'] .monopoly-tab-badge {
-  background: var(--monopoly-brand-ink);
-  color: var(--monopoly-brand);
+  background: var(--monopoly-nav-ink-on);
+  color: var(--monopoly-card);
 }
 
 /* S5: the debt and the offered actions stay outside every view, so whichever
@@ -1115,10 +1153,12 @@
 }
 
 /* S10: the strip that stays on screen in every view is the one the player acts
-   on, so it wears the brand frame and a sunny fill. */
+   on. It no longer wears a fill or a brand frame -- the buttons inside it carry
+   the brand themselves -- so the raised surface is what separates it from the
+   blocks around it. Measured against ``--surface-raised``: ink 13.83:1,
+   ink-soft 6.52:1, loss 6.69:1, money 5.34:1, brand 5.08:1 (WCAG AA). */
 .monopoly-actions-block {
-  border-color: var(--monopoly-brand);
-  background: color-mix(in srgb, var(--monopoly-fun-yellow) 18%, var(--monopoly-card));
+  background: var(--surface-raised);
 }
 
 /* The auction is transient and blocks the turn, so its block is outlined in the
