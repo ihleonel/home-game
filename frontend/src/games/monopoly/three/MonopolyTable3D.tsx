@@ -51,6 +51,7 @@ import { usePrefersReducedMotion } from './useReducedMotion'
 import { walkPlan, walkPose } from './walk'
 import type { WalkPlan } from './walk'
 import { Figure3D } from './Figure3D'
+import { Trail3D, type TrailRun } from './Trail3D'
 import { ownedCells, ownerSignature } from './owners'
 import { seatedTokens } from './tokens'
 import {
@@ -711,6 +712,8 @@ function Tokens({
   const groups = useRef(new Map<string, Group>())
   const previous = useRef<Map<string, number> | null>(null)
   const walks = useRef(new Map<string, Walk>())
+  /** Outlives the walk so the ribbon can fade after the piece has landed. */
+  const trails = useRef(new Map<string, TrailRun>())
   /** The cell each walking piece is heading to, where an interrupted walk restarts. */
   const heading = useRef(new Map<string, number>())
 
@@ -750,6 +753,8 @@ function Tokens({
         continue
       }
       walks.current.set(seat, { plan, start, startedAt })
+      // Jail, a card, a push back are jumps and leave no ribbon.
+      if (plan.kind === 'walk') trails.current.set(seat, { plan, start, startedAt })
       heading.current.set(seat, start)
       // Wait on the cell it came from, in the same commit that put it on the
       // destination: one frame at the destination would read as a jump.
@@ -762,7 +767,7 @@ function Tokens({
   }, [match, reduced, invalidate, ownPointRef])
 
   useFrame(() => {
-    if (walks.current.size === 0) return
+    if (walks.current.size === 0 && trails.current.size === 0) return
     const now = performance.now()
     for (const [seat, walk] of walks.current) {
       const pose = walkPose(walk.plan, walk.start, now - walk.startedAt)
@@ -790,11 +795,12 @@ function Tokens({
         followPointRef.current = cellCenter(pose.to)
       }
     }
-    if (walks.current.size > 0) invalidate()
+    if (walks.current.size > 0 || trails.current.size > 0) invalidate()
   })
 
   return (
     <group>
+      <Trail3D baseY={CELL_TOP} seats={seated} trails={trails} />
       {seated.map(({ seat, figure, tone }) => {
         const spot = tokenSpot(match.view.players, seat)
         return (
