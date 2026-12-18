@@ -104,8 +104,15 @@ export const SEAT_FOV = 32
 export const MIN_FOV = 24
 export const MAX_FOV = 68
 
-/** How much room the near corner keeps from the frame's edge. */
-export const CORNER_MARGIN = 1.14
+/**
+ * How much room the board's corners keep from the frame's edge.
+ *
+ * 1.06 rather than 1.14: at 1.14 the board filled only about 88 % of the binding
+ * dimension and a phone framed a band of empty table. The six percent that remains
+ * is what the printed slab's edge and antialiasing need so they do not touch the
+ * frame; measured with headless captures, the board now fills about 95 % of the width.
+ */
+export const CORNER_MARGIN = 1.06
 
 /** Corners are ten spaces apart, like the ring's own shift. */
 const CORNER_INDEX_STEP = BOARD_SIZE / 4

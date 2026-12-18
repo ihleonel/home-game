@@ -500,4 +500,87 @@ describe('the fixed isometric camera', () => {
       }
     }
   })
+
+  /**
+   * The corners' tangents from the view axis, in units of their own depth:
+   * ``vertical`` against the frame's half-height tangent, ``across`` against its
+   * half-width tangent before the aspect is applied.
+   *
+   * The same camera basis as ``insideIso``, rebuilt here so the fill test has an
+   * oracle that does not depend on ``fovForAspect``.
+   */
+  function isoTangents(aspect: number, point: Point3): { vertical: number; across: number } {
+    const { position, target } = isoCamera(aspect)
+    const forward = {
+      x: target.x - position.x,
+      y: target.y - position.y,
+      z: target.z - position.z,
+    }
+    const length = Math.hypot(forward.x, forward.y, forward.z)
+    const f = { x: forward.x / length, y: forward.y / length, z: forward.z / length }
+    const rightLength = Math.hypot(f.z, f.x) || 1
+    const r = { x: f.z / rightLength, y: 0, z: -f.x / rightLength }
+    const u = {
+      x: r.y * f.z - r.z * f.y,
+      y: r.z * f.x - r.x * f.z,
+      z: r.x * f.y - r.y * f.x,
+    }
+    const d = { x: point.x - position.x, y: point.y - position.y, z: point.z - position.z }
+    const depth = Math.abs(d.x * f.x + d.y * f.y + d.z * f.z)
+    return {
+      vertical: Math.abs(d.x * u.x + d.y * u.y + d.z * u.z) / depth,
+      across: Math.abs(d.x * r.x + d.y * r.y + d.z * r.z) / depth,
+    }
+  }
+
+  it('frames every corner at any turn of the table', () => {
+    // The table turns about its middle, so the board's corners can land at any
+    // angle around the camera. The four corners are invariant under a quarter
+    // turn, so 0..90 degrees covers every configuration the player can reach.
+    // This is a guard, not a fix: where the field of view is not clamped, the worst
+    // case is turn 0 and it passes already.
+    // 0.45 is left out on purpose: there the MAX_FOV clamp (68 degrees) binds, the
+    // unrotated corners fit only by a fraction of a percent, and rotation safety at
+    // that aspect is a separate, pre-existing limit that this margin change does not
+    // address. The fill-floor test below uses the same list for the same reason.
+    const turns = Array.from({ length: 13 }, (_, step) => (step * 7.5 * Math.PI) / 180)
+    for (const aspect of [0.62, 1, 1.33, 1.78, 2.4]) {
+      for (const turn of turns) {
+        for (const corner of corners) {
+          const dx = corner.x - BOARD_CENTER.x
+          const dz = corner.z - BOARD_CENTER.z
+          const rotated: Point3 = {
+            x: BOARD_CENTER.x + dx * Math.cos(turn) - dz * Math.sin(turn),
+            y: corner.y,
+            z: BOARD_CENTER.z + dx * Math.sin(turn) + dz * Math.cos(turn),
+          }
+          expect([aspect, turn, insideIso(aspect, rotated)]).toEqual([aspect, turn, true])
+        }
+      }
+    }
+  })
+
+  it('keeps the board as large as the frame allows, not smaller', () => {
+    // The defect this fixes: the margin left the board filling only about 89 % of
+    // the frame's binding dimension, so a phone framed a board with a band of
+    // empty table around it. The utilisation is the largest corner tangent over
+    // the frame's half-extent: 1 is a corner on the frame's edge, and the margin
+    // is the room the printed slab and antialiasing need before that edge.
+    // Clamped at the narrowest aspect (0.45 hits MAX_FOV), so it is left out.
+    for (const aspect of [0.62, 1, 1.33, 1.78, 2.4]) {
+      const { fov } = isoCamera(aspect)
+      const tanHalf = Math.tan((fov * Math.PI) / 360)
+      let utilisation = 0
+      for (const corner of corners) {
+        const { vertical, across } = isoTangents(aspect, corner)
+        utilisation = Math.max(utilisation, vertical / tanHalf, across / aspect / tanHalf)
+      }
+      expect(utilisation, `utilisation at aspect ${aspect}`).toBeGreaterThanOrEqual(0.94)
+      // The fill is real, not clipping: every corner stays inside the frame.
+      expect([aspect, corners.every((corner) => insideIso(aspect, corner))]).toEqual([
+        aspect,
+        true,
+      ])
+    }
+  })
 })
