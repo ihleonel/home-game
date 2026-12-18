@@ -23,7 +23,7 @@ import { WALK_MAX_STEPS } from './walk'
 import { TRAIL_SAMPLES, type TrailPoint, type TrailSegment } from './trail'
 
 /** How wide the ribbon is, in cells: the full width from one outer lane to the other. */
-export const TRAIL_WIDTH = 0.16
+export const TRAIL_WIDTH = 0.32
 
 /** The most pieces the trail can hold: every sample of every cell of the longest throw. */
 export const TRAIL_MAX_SEGMENTS = WALK_MAX_STEPS * TRAIL_SAMPLES

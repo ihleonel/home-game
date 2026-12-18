@@ -20,7 +20,7 @@
 import { BOARD_SIZE } from '../board'
 
 /** How long one cell takes, in ms. */
-export const WALK_STEP_MS = 160
+export const WALK_STEP_MS = 300
 
 /** The longest throw, which is also the longest walk. */
 export const WALK_MAX_STEPS = 12
