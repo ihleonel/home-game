@@ -24,7 +24,7 @@ export const TRAIL_HOLD_MS = 250
 export const TRAIL_FADE_MS = 1500
 
 /** How strong a piece of trail is at its brightest, as an alpha in ``0..1``. */
-export const TRAIL_PEAK_ALPHA = 0.5
+export const TRAIL_PEAK_ALPHA = 0.8
 
 /** How many pieces one cell's arc is cut into: more pieces, a smoother curve. */
 export const TRAIL_SAMPLES = 6
