@@ -151,11 +151,19 @@ function streetRents(index: number): StreetRents {
  */
 export function spaceTextureSpec(index: number): SpaceTextureSpec {
   const space = spaceAt(index)
+  const printedName =
+    space.kind === 'chance'
+      ? 'Suerte'
+      : space.kind === 'community_chest'
+        ? 'Arca Comunal'
+        : space.name
+  const kindLabel =
+    space.kind === 'community_chest' ? 'Arca Comunal' : KIND_LABELS[space.kind]
   return {
     index: space.index,
-    name: space.name,
+    name: printedName,
     kind: space.kind,
-    kindLabel: KIND_LABELS[space.kind],
+    kindLabel,
     icon: spaceIcon(space),
     side: spaceSide(space.index),
     band:

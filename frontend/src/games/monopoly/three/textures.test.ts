@@ -64,17 +64,32 @@ const SAMPLES = {
 }
 
 describe('the specification of one space', () => {
-  it('names every space the board names, kind for kind', () => {
+  it('localizes printed card-space names without changing the board data', () => {
     for (const space of BOARD) {
       const spec = spaceTextureSpec(space.index)
+      const printedName =
+        space.kind === 'chance'
+          ? 'Suerte'
+          : space.kind === 'community_chest'
+            ? 'Arca Comunal'
+            : space.name
       expect([space.index, spec.index, spec.name, spec.kind]).toEqual([
         space.index,
         space.index,
-        space.name,
+        printedName,
         space.kind,
       ])
-      expect([space.index, spec.kindLabel]).toEqual([space.index, KIND_LABELS[space.kind]])
+      const printedKind =
+        space.kind === 'community_chest' ? 'Arca Comunal' : KIND_LABELS[space.kind]
+      expect([space.index, spec.kindLabel]).toEqual([space.index, printedKind])
     }
+
+    expect(BOARD.filter((space) => space.kind === 'chance').map((space) => space.name)).toEqual([
+      'Chance', 'Chance', 'Chance',
+    ])
+    expect(BOARD.filter((space) => space.kind === 'community_chest').map((space) => space.name)).toEqual([
+      'Community Chest', 'Community Chest', 'Community Chest',
+    ])
   })
 
   it('paints the band only where the board gives a colour group', () => {
@@ -447,9 +462,9 @@ describe('the caption a cell prints', () => {
 
   it('translates the English names and leaves the Spanish ones alone', () => {
     expect(caption(0)).toBe('Salida')
-    expect(caption(2)).toBe('Caja de comunidad')
+    expect(caption(2)).toBeNull()
     expect(caption(4)).toBe('Impuesto sobre los ingresos')
-    expect(caption(7)).toBe('Suerte')
+    expect(caption(7)).toBeNull()
     expect(caption(20)).toBe('Parada libre')
     expect(caption(30)).toBe('Ir a la cárcel')
     expect(caption(38)).toBe('Impuesto de lujo')
