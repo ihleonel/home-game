@@ -1,6 +1,6 @@
 /**
- * The 3D tones of the board's houses and hotels as pure data (T6-T8 of
- * ``monopoly-go-look.md``): which colour a building wears on its space.
+ * The 3D tones and layout helpers for board houses and hotels as pure data
+ * (T6-T8 of ``monopoly-go-look.md``).
  *
  * Deterministic and free of ``three`` so the suite can pin it in Node (S4).
  */
@@ -22,8 +22,41 @@ export const GROUP_TONES: Readonly<Record<ColorGroup, string>> = {
   dark_blue: '#2a56b0',
 }
 
-/** The tone one building wears: a house takes its group's tone, a hotel is red. */
-export function buildingColour(group: ColorGroup | null, hotel: boolean): string {
+/** A classic house is green; hotels are red. */
+export function buildingColour(_group: ColorGroup | null, hotel: boolean): string {
   if (hotel) return GROUP_TONES.red
-  return group === null ? GROUP_TONES.green : GROUP_TONES[group]
+  return GROUP_TONES.green
+}
+
+/** Evenly centre buildings while preserving a visible gap between footprints. */
+export function buildingOffsets(count: number, width: number, gap: number): number[] {
+  const pitch = width + gap
+  return Array.from({ length: count }, (_, position) => (position - (count - 1) / 2) * pitch)
+}
+
+/** A classic house's square footprint, in cell units. */
+const HOUSE_FOOTPRINT = 0.16
+/** The visible gap between neighbouring houses in one row. */
+const HOUSE_GAP = 0.06
+/** The colour band's centre, measured from the cell centre (band is about 0.174 thick). */
+const BAND_CENTRE = 0.398
+
+/**
+ * Where a property's houses sit: centred on the colour band along the side the
+ * property lies on, so the name on the cell's inner area stays clear. Rows run
+ * along X on the top and bottom sides and along Z on the left and right sides.
+ *
+ * Positions are relative to the cell centre; the house rotates to face its row.
+ */
+export function buildingBandPlacement(
+  side: 'bottom' | 'top' | 'left' | 'right',
+  count: number,
+): { x: number; z: number; rotateY: number }[] {
+  const offsets = buildingOffsets(count, HOUSE_FOOTPRINT, HOUSE_GAP)
+  if (side === 'top' || side === 'bottom') {
+    const z = side === 'top' ? BAND_CENTRE : -BAND_CENTRE
+    return offsets.map((x) => ({ x, z, rotateY: 0 }))
+  }
+  const x = side === 'left' ? BAND_CENTRE : -BAND_CENTRE
+  return offsets.map((z) => ({ x, z, rotateY: Math.PI / 2 }))
 }

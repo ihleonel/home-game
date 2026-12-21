@@ -24,7 +24,7 @@ import { Object3D } from 'three'
 import type { Group } from 'three'
 import { RoundedBox } from '@react-three/drei'
 import { BOARD, spaceAt } from '../board'
-import { buildingColour } from '../scenery'
+import { buildingBandPlacement, buildingColour } from '../scenery'
 import { BOARD_TOP, SLAB_THICKNESS } from './consolePlace'
 
 /** How thick one printed tile stands above the slab, and the face pieces stand on. */
@@ -68,7 +68,9 @@ const CELL_PLANE = 0.97
 const TABLE_SIZE = GRID_SIZE * 40
 
 /** The height of a house and of a hotel, in cells, so they read from a seat. */
-const HOUSE_SIZE = { width: 0.23, height: 0.18, depth: 0.23 } as const
+const HOUSE_SIZE = { width: 0.16, height: 0.18, depth: 0.16 } as const
+/** A house's box body; its pyramid roof makes up the rest of HOUSE_SIZE.height. */
+const HOUSE_BODY_HEIGHT = 0.11
 const HOTEL_SIZE = { width: 0.38, height: 0.22, depth: 0.28 } as const
 
 /**
@@ -834,27 +836,49 @@ function Buildings({ view }: { view: MonopolyView }) {
         const index = Number(key)
         const centre = cellCenter(index)
         const side = spaceSide(index)
+        const isHotel = level >= 5
+        const colour = buildingColour(spaceAt(index).group, isHotel)
+        if (!isHotel) {
+          return buildingBandPlacement(side, level).map((spot, position) => (
+            <group
+              key={`${key}:${position}`}
+              position={[centre.x + spot.x, CELL_TOP, centre.z + spot.z]}
+              rotation={[0, spot.rotateY, 0]}
+            >
+              <mesh castShadow position={[0, HOUSE_BODY_HEIGHT / 2, 0]}>
+                <boxGeometry args={[HOUSE_SIZE.width, HOUSE_BODY_HEIGHT, HOUSE_SIZE.depth]} />
+                <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
+              </mesh>
+              {/* Four-sided pyramid rotated 45° so its square base matches the body's footprint. */}
+              <mesh
+                castShadow
+                position={[0, HOUSE_BODY_HEIGHT + (HOUSE_SIZE.height - HOUSE_BODY_HEIGHT) / 2, 0]}
+                rotation={[0, Math.PI / 4, 0]}
+              >
+                <coneGeometry
+                  args={[
+                    (HOUSE_SIZE.width / 2) * Math.SQRT2,
+                    HOUSE_SIZE.height - HOUSE_BODY_HEIGHT,
+                    4,
+                  ]}
+                />
+                <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
+              </mesh>
+            </group>
+          ))
+        }
+        // Hotel placement is unchanged by this increment (its depth does not fit the band).
         const along = side === 'top' || side === 'bottom' ? 'x' : 'z'
         const inward = side === 'top' ? 0.34 : side === 'bottom' ? -0.34 : 0
         const inwardZ = side === 'left' ? 0.34 : side === 'right' ? -0.34 : 0
-        const isHotel = level >= 5
-        const count = isHotel ? 1 : level
-        return Array.from({ length: count }, (_, position) => {
-          const spread = count === 1 ? 0 : (position - (count - 1) / 2) * 0.2
-          const x = centre.x + (along === 'x' ? spread : inward)
-          const z = centre.z + (along === 'x' ? inwardZ : inward + spread)
-          const size = isHotel ? HOTEL_SIZE : HOUSE_SIZE
-          return (
-            <mesh castShadow key={`${key}:${position}`} position={[x, CELL_TOP + size.height / 2, z]}>
-              <boxGeometry args={[size.width, size.height, size.depth]} />
-              <meshStandardMaterial
-                color={buildingColour(spaceAt(index).group, isHotel)}
-                roughness={0.55}
-                metalness={0.05}
-              />
-            </mesh>
-          )
-        })
+        const x = centre.x + (along === 'x' ? 0 : inward)
+        const z = centre.z + (along === 'x' ? inwardZ : inward)
+        return (
+          <mesh castShadow key={key} position={[x, CELL_TOP + HOTEL_SIZE.height / 2, z]}>
+            <boxGeometry args={[HOTEL_SIZE.width, HOTEL_SIZE.height, HOTEL_SIZE.depth]} />
+            <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
+          </mesh>
+        )
       })}
     </group>
   )
