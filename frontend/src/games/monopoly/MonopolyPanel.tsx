@@ -1323,7 +1323,6 @@ function RollHistory({
                 <th className="monopoly-rolls-col-seat" scope="col">Jugador</th>
                 <th className="monopoly-rolls-col-dice" scope="col">Dados</th>
                 <th className="monopoly-rolls-col-total" scope="col">Total</th>
-                <th className="monopoly-rolls-col-doubles" scope="col">Dobles</th>
               </tr>
             </thead>
             <tbody>
@@ -1346,9 +1345,6 @@ function RollHistory({
                     </td>
                     <td className="monopoly-throw-total">
                       {roll.dice[0] + roll.dice[1]}
-                    </td>
-                    <td className="monopoly-throw-doubles-cell">
-                      {roll.doubles && <span className="monopoly-throw-doubles">Dobles</span>}
                     </td>
                   </tr>
                 )
