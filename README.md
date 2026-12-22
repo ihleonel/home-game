@@ -29,7 +29,20 @@ The backend startup command already applies migrations before starting Daphne. R
 
 ## Feature branches and worktrees
 
-A feature is never implemented in the root checkout. Each one gets its own branch `feat/<slug>` in a worktree under `.worktrees/<slug>`, which is git-ignored; the root checkout stays on `develop` for integration. The worktree copies `.env` and `docker-compose.yml`, because both are git-ignored, and it must change `COMPOSE_PROJECT_NAME` and `FRONTEND_PORT`: sharing the pinned `home-game-local` project name makes two checkouts address the same containers, so a test run would silently grade the wrong tree. `AGENTS.md` holds the exact commands, the merge and cleanup sequence, and the artifacts that are deliberately not replicated.
+A feature is never implemented in the root checkout. Each one gets its own branch `feat/<slug>` in a worktree under `.worktrees/<slug>`, which is git-ignored; the root checkout stays on `develop` for integration. Create and remove them with `scripts/feature-worktree.sh`:
+
+```sh
+scripts/feature-worktree.sh create <slug>            # frontend-only: no .env, no Docker
+scripts/feature-worktree.sh create <slug> --compose  # own Compose stack for the feature
+scripts/feature-worktree.sh remove <slug>            # keeps volumes
+scripts/feature-worktree.sh remove <slug> --delete-volumes  # also discards that project's volumes
+```
+
+The slug must be lowercase kebab-case. A frontend-only worktree copies no secrets and starts no containers; run its host tests from `frontend/` after installing its own dependencies.
+
+A `--compose` worktree gets its own Compose project `home-game-<slug>` and a currently free `FRONTEND_PORT` passed only as an override. The helper reads only the non-secret `COMPOSE_PROJECT_NAME` and `FRONTEND_PORT` settings to avoid reusing the anchor's project or port; it does not print those values. Docker receives the anchor `.env` path through `--env-file`; the file is never copied, printed, or committed. A `--compose` create records its mode in the ignored marker `.worktrees/<slug>.compose` and prints the exact command to start that project. Reusing a slug with a stale Compose marker is refused.
+
+`remove` refuses dirty worktrees and branches with commits not merged into `develop`. A worktree is treated as Compose when its marker or its copied `docker-compose.yml` exists; if the marker exists but the compose file is missing, `remove` fails closed before any Docker or Git cleanup and keeps the worktree and branch. It tears down only that worktree's Compose project before removing the checkout, keeping volumes unless the explicit `--delete-volumes` flag is passed. It never uses `--force`, `docker volume rm`, or prune. `AGENTS.md` holds the full create, merge, and cleanup sequence and the artifacts that are deliberately not replicated.
 
 ## Registered games
 
