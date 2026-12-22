@@ -24,7 +24,21 @@ import { Object3D } from 'three'
 import type { Group } from 'three'
 import { RoundedBox } from '@react-three/drei'
 import { BOARD, spaceAt } from '../board'
-import { buildingBandPlacement, buildingColour } from '../scenery'
+import {
+  HOTEL_BODY_DEPTH,
+  HOTEL_BODY_HEIGHT,
+  HOTEL_BODY_WIDTH,
+  HOTEL_ROOF_OVERHANG,
+  HOTEL_ROOF_RISE,
+  HOUSE_BODY_DEPTH,
+  HOUSE_BODY_WIDTH,
+  HOUSE_ROOF_OVERHANG,
+  GABLED_ROOF_PANEL_THICKNESS,
+  buildingBandPlacement,
+  gabledRoofPanels,
+  buildingColour,
+  hotelBandPlacement,
+} from '../scenery'
 import { BOARD_TOP, SLAB_THICKNESS } from './consolePlace'
 
 /** How thick one printed tile stands above the slab, and the face pieces stand on. */
@@ -67,11 +81,16 @@ const CELL_PLANE = 0.97
 /** How many table widths the wooden table covers. */
 const TABLE_SIZE = GRID_SIZE * 40
 
-/** The height of a house and of a hotel, in cells, so they read from a seat. */
-const HOUSE_SIZE = { width: 0.16, height: 0.18, depth: 0.16 } as const
-/** A house's box body; its pyramid roof makes up the rest of HOUSE_SIZE.height. */
+/** A house's full height, including its gabled roof. */
+const HOUSE_SIZE = { width: HOUSE_BODY_WIDTH, height: 0.18, depth: HOUSE_BODY_DEPTH } as const
+/** A house's box body; its gabled roof makes up the rest of HOUSE_SIZE.height. */
 const HOUSE_BODY_HEIGHT = 0.11
-const HOTEL_SIZE = { width: 0.38, height: 0.22, depth: 0.28 } as const
+/** A hotel's box body; its roof rises above it. */
+const HOTEL_SIZE = {
+  width: HOTEL_BODY_WIDTH,
+  height: HOTEL_BODY_HEIGHT,
+  depth: HOTEL_BODY_DEPTH,
+} as const
 
 /**
  * How fast the table settles into its new angle (W4).
@@ -849,35 +868,59 @@ function Buildings({ view }: { view: MonopolyView }) {
                 <boxGeometry args={[HOUSE_SIZE.width, HOUSE_BODY_HEIGHT, HOUSE_SIZE.depth]} />
                 <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
               </mesh>
-              {/* Four-sided pyramid rotated 45° so its square base matches the body's footprint. */}
-              <mesh
-                castShadow
-                position={[0, HOUSE_BODY_HEIGHT + (HOUSE_SIZE.height - HOUSE_BODY_HEIGHT) / 2, 0]}
-                rotation={[0, Math.PI / 4, 0]}
-              >
-                <coneGeometry
-                  args={[
-                    (HOUSE_SIZE.width / 2) * Math.SQRT2,
-                    HOUSE_SIZE.height - HOUSE_BODY_HEIGHT,
-                    4,
-                  ]}
-                />
-                <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
-              </mesh>
+              {gabledRoofPanels(
+                HOUSE_SIZE.width,
+                HOUSE_SIZE.depth,
+                HOUSE_BODY_HEIGHT,
+                HOUSE_ROOF_OVERHANG,
+                HOUSE_SIZE.height - HOUSE_BODY_HEIGHT,
+              ).map((panel, roofSide) => (
+                <mesh
+                  key={roofSide}
+                  castShadow
+                  position={[0, panel.y, panel.z]}
+                  rotation={[panel.rotationX, 0, 0]}
+                >
+                  <boxGeometry
+                    args={[panel.length, GABLED_ROOF_PANEL_THICKNESS, panel.slopeLength]}
+                  />
+                  <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
+                </mesh>
+              ))}
             </group>
           ))
         }
-        // Hotel placement is unchanged by this increment (its depth does not fit the band).
-        const along = side === 'top' || side === 'bottom' ? 'x' : 'z'
-        const inward = side === 'top' ? 0.34 : side === 'bottom' ? -0.34 : 0
-        const inwardZ = side === 'left' ? 0.34 : side === 'right' ? -0.34 : 0
-        const x = centre.x + (along === 'x' ? 0 : inward)
-        const z = centre.z + (along === 'x' ? inwardZ : inward)
+        const spot = hotelBandPlacement(side)
         return (
-          <mesh castShadow key={key} position={[x, CELL_TOP + HOTEL_SIZE.height / 2, z]}>
-            <boxGeometry args={[HOTEL_SIZE.width, HOTEL_SIZE.height, HOTEL_SIZE.depth]} />
-            <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
-          </mesh>
+          <group
+            key={key}
+            position={[centre.x + spot.x, CELL_TOP, centre.z + spot.z]}
+            rotation={[0, spot.rotateY, 0]}
+          >
+            <mesh castShadow position={[0, HOTEL_SIZE.height / 2, 0]}>
+              <boxGeometry args={[HOTEL_SIZE.width, HOTEL_SIZE.height, HOTEL_SIZE.depth]} />
+              <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
+            </mesh>
+            {gabledRoofPanels(
+              HOTEL_BODY_WIDTH,
+              HOTEL_BODY_DEPTH,
+              HOTEL_SIZE.height,
+              HOTEL_ROOF_OVERHANG,
+              HOTEL_ROOF_RISE,
+            ).map((panel, roofSide) => (
+              <mesh
+                key={roofSide}
+                castShadow
+                position={[0, panel.y, panel.z]}
+                rotation={[panel.rotationX, 0, 0]}
+              >
+                <boxGeometry
+                  args={[panel.length, GABLED_ROOF_PANEL_THICKNESS, panel.slopeLength]}
+                />
+                <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
+              </mesh>
+            ))}
+          </group>
         )
       })}
     </group>
