@@ -33,7 +33,14 @@ import type { BoardSide } from '../grid'
 import type { ColorGroup, SpaceKind } from '../board'
 import { isPurchasable, spaceAt } from '../board'
 import { HOTEL_LEVEL, deedFor, levelLabel, purchasePrice, rentForLevel } from '../deeds'
-import { GAME_NAME, GROUP_INITIALS, GROUP_LABELS, KIND_LABELS, formatMoney } from '../display'
+import {
+  GAME_NAME,
+  GROUP_INITIALS,
+  GROUP_LABELS,
+  KIND_LABELS,
+  displaySpaceName,
+  formatMoney,
+} from '../display'
 import { spaceSide } from '../grid'
 import type { CellIcon } from './cellIcons'
 import { paintIcon, spaceIcon } from './cellIcons'
@@ -156,7 +163,7 @@ export function spaceTextureSpec(index: number): SpaceTextureSpec {
       ? 'Suerte'
       : space.kind === 'community_chest'
         ? 'Arca Comunal'
-        : space.name
+        : displaySpaceName(space)
   const kindLabel =
     space.kind === 'community_chest' ? 'Arca Comunal' : KIND_LABELS[space.kind]
   return {

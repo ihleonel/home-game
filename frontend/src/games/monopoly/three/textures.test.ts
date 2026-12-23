@@ -72,7 +72,9 @@ describe('the specification of one space', () => {
           ? 'Suerte'
           : space.kind === 'community_chest'
             ? 'Arca Comunal'
-            : space.name
+            : space.kind === 'go'
+              ? KIND_LABELS.go
+              : space.name
       expect([space.index, spec.index, spec.name, spec.kind]).toEqual([
         space.index,
         space.index,
@@ -90,6 +92,7 @@ describe('the specification of one space', () => {
     expect(BOARD.filter((space) => space.kind === 'community_chest').map((space) => space.name)).toEqual([
       'Community Chest', 'Community Chest', 'Community Chest',
     ])
+    expect(BOARD.find((space) => space.kind === 'go')?.name).toBe('GO')
   })
 
   it('paints the band only where the board gives a colour group', () => {
@@ -460,8 +463,9 @@ describe('the rule that closes the colour band', () => {
 describe('the caption a cell prints', () => {
   const caption = (index: number): string | null => cellCaption(spaceTextureSpec(index))
 
-  it('translates the English names and leaves the Spanish ones alone', () => {
-    expect(caption(0)).toBe('Salida')
+  it('prints the localized departure name without a duplicate caption', () => {
+    expect(spaceTextureSpec(0).name).toBe('Salida')
+    expect(caption(0)).toBeNull()
     expect(caption(2)).toBeNull()
     expect(caption(4)).toBe('Impuesto sobre los ingresos')
     expect(caption(7)).toBeNull()
@@ -614,6 +618,17 @@ describe('the cell painter', () => {
     expect(letters).toContain(spec.name.toUpperCase().replaceAll(' ', ''))
     expect(letters).not.toContain(spec.name.replaceAll(' ', ''))
     expect(ctx.texts().some((text) => text.includes('…'))).toBe(false)
+  })
+
+  it('prints SALIDA once on the departure cell and never GO, so no caption repeats it', () => {
+    const { ctx } = painted(0)
+    const printed = ctx
+      .of('fillText')
+      .map((call) => call.text ?? '')
+      .join('')
+
+    expect(printed.split('SALIDA')).toHaveLength(2)
+    expect(printed).not.toContain('GO')
   })
 
   it('prints the price once, at the foot, and never on a space the bank cannot sell', () => {

@@ -17,6 +17,7 @@ import {
 import {
   GROUP_LABELS,
   deckLabel,
+  displaySpaceName,
   formatMoney,
   initialOf,
   seatIndexOf,
@@ -1688,7 +1689,7 @@ export function MonopolyPanelLayout({
                     </span>
                     <span className="monopoly-player-cash">{formatMoney(player.cash)}</span>
                     <span className="monopoly-player-position">
-                      {spaceAt(player.position).name}
+                      {displaySpaceName(spaceAt(player.position))}
                     </span>
                     {player.in_jail && <span className="monopoly-player-jail">En la cárcel</span>}
                     {player.eliminated && (

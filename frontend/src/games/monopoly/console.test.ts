@@ -147,8 +147,7 @@ describe('buildConsole, the tapped space', () => {
     const model = consoleOf(matchWith('seat-0'), 0)
 
     expect(model.surfaces[1].lines).toEqual([
-      { text: 'GO', role: 'title' },
-      { text: 'Salida', role: 'label' },
+      { text: 'Salida', role: 'title' },
     ])
   })
 })
@@ -436,7 +435,7 @@ describe('buildConsole, the table plate', () => {
       lines: [
         { text: 'Mesa', role: 'title' },
         { text: 'Ana (tú) · $1.500 · Avenida Mediterráneo', role: 'body' },
-        { text: 'Beto · $1.200 · GO · En la cárcel', role: 'body' },
+        { text: 'Beto · $1.200 · Salida · En la cárcel', role: 'body' },
       ],
       actions: [],
     })
@@ -450,9 +449,16 @@ describe('buildConsole, the table plate', () => {
     )
 
     expect(plate?.lines).toContainEqual({
-      text: 'Beto · $1.500 · GO · Fuera de la partida',
+      text: 'Beto · $1.500 · Salida · Fuera de la partida',
       role: 'body',
     })
+  })
+
+  it('names the departure space Salida for a seat standing on it, never GO', () => {
+    const plate = plateOf(matchWith('seat-0'))
+
+    expect(plate?.lines).toContainEqual({ text: 'Ana (tú) · $1.500 · Salida', role: 'body' })
+    expect(plate?.lines.some((line) => line.text.includes(' GO'))).toBe(false)
   })
 
   it('prints the bank houses and hotels only while a bank is open', () => {
@@ -498,8 +504,8 @@ describe('buildConsole, the table plate', () => {
 
     expect(plate?.lines).toEqual([
       { text: 'Mesa', role: 'title' },
-      { text: 'Ana (tú) · $1.500 · GO', role: 'body' },
-      { text: 'Beto · $1.500 · GO', role: 'body' },
+      { text: 'Ana (tú) · $1.500 · Salida', role: 'body' },
+      { text: 'Beto · $1.500 · Salida', role: 'body' },
       { text: 'Ana entrega Avenida Mediterráneo y $100.', role: 'body' },
       { text: 'Ana pide Ferrocarril Reading y $0.', role: 'body' },
       { text: 'Ya no es aceptable.', role: 'body' },
@@ -516,8 +522,8 @@ describe('buildConsole, the table plate', () => {
 
     expect(plate?.lines).toEqual([
       { text: 'Mesa', role: 'title' },
-      { text: 'Ana (tú) · $1.500 · GO', role: 'body' },
-      { text: 'Beto · $1.500 · GO', role: 'body' },
+      { text: 'Ana (tú) · $1.500 · Salida', role: 'body' },
+      { text: 'Beto · $1.500 · Salida', role: 'body' },
       { text: 'Casas: 4 · Hoteles: 1', role: 'body' },
       { text: 'Subasta de Avenida Báltica', role: 'body' },
       { text: 'Puja más alta: $120', role: 'body' },

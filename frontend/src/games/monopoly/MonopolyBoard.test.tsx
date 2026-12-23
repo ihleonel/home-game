@@ -415,7 +415,7 @@ describe('the monopoly board', () => {
     expect(elementMarkup(spaceButton(buttons, 'Avenida Mediterráneo'))).toMatch(
       /monopoly-space-price[^>]*>\$60</,
     )
-    expect(elementMarkup(spaceButton(buttons, 'GO'))).not.toContain('monopoly-space-price')
+    expect(elementMarkup(spaceButton(buttons, 'Salida'))).not.toContain('monopoly-space-price')
     expect(elementMarkup(spaceButton(buttons, 'Chance'))).not.toContain('monopoly-space-price')
   })
 
@@ -484,12 +484,17 @@ describe('the monopoly board', () => {
     expect(page.match(/monopoly-token-initial/g)).toHaveLength(1)
   })
 
-  it('keeps every corner name in the markup', () => {
-    // The corners get CSS character (S5); their names stay legible and the
-    // accessible name keeps reading them.
+  it('prints SALIDA on the departure cell and announces it accessibly', () => {
+    // The board CSS uppercases the cell label, and its accessible name says the same Spanish name.
     const page = markup(view())
+    const start = buttonElements(view()).find(
+      (button) => (button.props as { 'data-kind'?: string })['data-kind'] === 'go',
+    )
 
-    expect(page).toContain('>GO<')
+    expect(page).toContain('>Salida<')
+    expect(page).not.toContain('>GO<')
+    expect(start).toBeDefined()
+    if (start !== undefined) expect(labelOf(start)).toBe('Salida')
     expect(page).toContain('Cárcel / Solo visitando')
     expect(page).toContain('Free Parking')
     expect(page).toContain('Go to Jail')
@@ -506,6 +511,15 @@ describe('the monopoly board', () => {
 
   it('shows no deck pile markup when the view reports no deck counts', () => {
     expect(markup(view({ decks: null }))).not.toContain('monopoly-pile')
+  })
+
+  it('names the departure space Salida in the tapped-space detail, never GO', () => {
+    // The selected-space card is the same printed name the cell shows (S8 detail layer).
+    const page = markup(view(), 0, 'print')
+
+    expect(page).toMatch(/monopoly-detail-name[^>]*>Salida</)
+    expect(page).not.toContain('<p class="monopoly-detail-kind">Salida</p>')
+    expect(page).not.toContain('>GO<')
   })
 
   it('keeps the printed middle and the console content in the accessible mirror', () => {

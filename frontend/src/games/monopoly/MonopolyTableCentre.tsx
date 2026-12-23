@@ -37,6 +37,7 @@ import {
   GROUP_LABELS,
   KIND_LABELS,
   deckLabel,
+  displaySpaceName,
   formatMoney,
   seatName,
 } from './display'
@@ -85,8 +86,10 @@ function spaceDetail(match: MatchState<MonopolyView>, chosen: Space): ReactEleme
   const mortgaged = view.mortgaged[String(chosen.index)] === true
   return (
     <div className="monopoly-detail" role="status">
-      <p className="monopoly-detail-name">{chosen.name}</p>
-      <p className="monopoly-detail-kind">{KIND_LABELS[chosen.kind]}</p>
+      <p className="monopoly-detail-name">{displaySpaceName(chosen)}</p>
+      {displaySpaceName(chosen) !== KIND_LABELS[chosen.kind] && (
+        <p className="monopoly-detail-kind">{KIND_LABELS[chosen.kind]}</p>
+      )}
       {chosen.group && (
         <p className="monopoly-detail-group">{GROUP_LABELS[chosen.group]}</p>
       )}

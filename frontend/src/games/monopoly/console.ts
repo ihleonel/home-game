@@ -18,6 +18,7 @@ import {
   GROUP_LABELS,
   KIND_LABELS,
   deckLabel,
+  displaySpaceName,
   formatMoney,
   seatName,
 } from './display'
@@ -170,10 +171,11 @@ function detail(match: MatchState<MonopolyView>, selected: number): Surface {
   const ownerSeat: string | undefined = view.owners[String(space.index)]
   const owner = ownerSeat === undefined ? null : seatName(match, ownerSeat)
   const mortgaged = view.mortgaged[String(space.index)] === true
-  const lines: SurfaceText[] = [
-    { text: space.name, role: 'title' },
-    { text: KIND_LABELS[space.kind], role: 'label' },
-  ]
+  const name = displaySpaceName(space)
+  const lines: SurfaceText[] = [{ text: name, role: 'title' }]
+  if (name !== KIND_LABELS[space.kind]) {
+    lines.push({ text: KIND_LABELS[space.kind], role: 'label' })
+  }
   if (space.group !== null) {
     lines.push({ text: GROUP_LABELS[space.group], role: 'label' })
   }
@@ -387,7 +389,7 @@ function mesa(match: MatchState<MonopolyView>): Surface {
     const jail = player.in_jail ? ' · En la cárcel' : ''
     const out = player.eliminated ? ' · Fuera de la partida' : ''
     lines.push({
-      text: `${name}${you} · ${formatMoney(player.cash)} · ${spaceAt(player.position).name}${jail}${out}`,
+      text: `${name}${you} · ${formatMoney(player.cash)} · ${displaySpaceName(spaceAt(player.position))}${jail}${out}`,
       role: 'body',
     })
   }

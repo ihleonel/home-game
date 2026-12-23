@@ -1607,6 +1607,26 @@ describe('the monopoly 3d table', () => {
     ]).toEqual([true, true, true, true, true, true])
   })
 
+  it('names the departure space Salida in the mirrored tapped-space detail, never GO', () => {
+    const rawView = view()
+    const options = { boardScene: <span>escena</span>, selected: 0 }
+    const controls = elementsWithClass(rawView, 'monopoly-controls', options)
+    expect(controls).toHaveLength(1)
+    const mirrorPage = renderToStaticMarkup(controls[0])
+
+    expect(mirrorPage).toMatch(/monopoly-detail-name[^>]*>Salida</)
+    expect(mirrorPage).not.toContain('<p class="monopoly-detail-kind">Salida</p>')
+    expect(mirrorPage).not.toContain('>GO<')
+  })
+
+  it('names the departure space Salida where each seat stands, never GO', () => {
+    // The players list prints each seat's current space; a seat on the start must read as Salida.
+    const page = panelMarkup(view())
+
+    expect(page).toMatch(/monopoly-player-position[^>]*>Salida</)
+    expect(page).not.toContain('>GO<')
+  })
+
   it('keeps the flat board in the tab when no scene is injected', () => {
     const rawView = view()
     expect(elementsWithClass(rawView, 'monopoly-scene')).toHaveLength(0)
@@ -1619,8 +1639,8 @@ describe('the monopoly 3d table', () => {
     const onSelect = vi.fn()
     const rawView = view()
     const options = { boardScene: <span>escena</span>, onSelect }
-    const go = elementsWithClass(rawView, 'monopoly-space', options).find((element) =>
-      ((element.props as { 'aria-label'?: string })['aria-label'] ?? '').startsWith('GO'),
+    const go = elementsWithClass(rawView, 'monopoly-space', options).find(
+      (element) => (element.props as { 'data-kind'?: string })['data-kind'] === 'go',
     )
     expect(go).toBeDefined()
     ;(go?.props as { onFocus: () => void }).onFocus()
