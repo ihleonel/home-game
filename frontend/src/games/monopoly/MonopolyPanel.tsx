@@ -1,15 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement, ReactNode, RefObject, UIEvent } from 'react'
 import type { MatchRendererProps, MatchState } from '../registry'
-import { BOARD_SIZE, isPurchasable, spaceAt } from './board'
+import { isPurchasable, spaceAt } from './board'
 import type { ColorGroup, Space } from './board'
 import {
-  HOTEL_LEVEL,
-  MAX_HOUSE_LEVEL,
   RAILROAD_RENTS,
   UTILITY_DICE_MULTIPLIERS,
   deedFor,
-  developmentCost,
   levelLabel,
   mortgageLiftCost,
   mortgageValue,
@@ -17,10 +14,10 @@ import {
   rentForLevel,
   sellBack,
 } from './deeds'
-import type { Deed } from './deeds'
 import {
   GROUP_LABELS,
   deckLabel,
+  displaySpaceName,
   formatMoney,
   initialOf,
   seatIndexOf,
@@ -30,11 +27,34 @@ import {
 } from './display'
 import type { CashMotion } from './cashMotion'
 import { cashAnnouncement, cashDuration, planCashMotion, shownAmount } from './cashMotion'
+import { MarkerFigure } from './MarkerFigure'
+import { DeedCard } from './DeedCard'
+import { deedCardModel } from './deedCard'
 import { MonopolyBoard } from './MonopolyBoard'
 import { MonopolyTableCentre } from './MonopolyTableCentre'
+import {
+  PANEL_OWNED_ACTIONS,
+  PROPERTY_ACTIONS,
+  buildPrice,
+  optionIndex,
+  optionLabel,
+} from './actions'
+import {
+  EMPTY_TRADE_DRAFT,
+  clampedCash,
+  composeTradeValue,
+  toggleIndex,
+} from './trade'
+import type { MonopolyTradeDraft } from './trade'
+import { propertyNames, winnerLine } from './console'
+import { OPENING_PANE, PANES, paneForKey, paneWaiting } from './panes'
+import type { MonopolyPane } from './panes'
 import { MonopolyTable3D } from './three/MonopolyTable3D'
 import { QUARTER_TURN } from './three/camera'
 import { usePrefersReducedMotion } from './three/useReducedMotion'
+import { walkPlan } from './three/walk'
+import { arrivalPhase } from './arrival'
+import type { ArrivalPhase } from './arrival'
 import './monopoly.css'
 import type {
   MonopolyAction,
@@ -43,30 +63,6 @@ import type {
   MonopolyRoll,
   MonopolyView,
 } from './view'
-
-/**
- * The three views of a match screen (S1 of ``monopoly-view-switcher.md``).
- *
- * The player moves between them and only one is on screen at a time. They split
- * the table's information the way a player uses it: the board, the seat's own
- * estate, and the state the whole table shares.
- */
-export type MonopolyPane = 'tablero' | 'cartera' | 'mesa'
-
-/** The tab strip, in the order it is drawn (S1). */
-const PANES: readonly { key: MonopolyPane; label: string }[] = [
-  { key: 'tablero', label: 'Tablero' },
-  { key: 'cartera', label: 'Cartera' },
-  { key: 'mesa', label: 'Mesa' },
-]
-
-/**
- * The view a match opens on: the board.
- *
- * A turn starts by reading the board and every other view is a detour from it,
- * so the board is what the player comes back to.
- */
-const OPENING_PANE: MonopolyPane = 'tablero'
 
 /** The id of a view's tab, and the one its panel points back to (S1). */
 function paneTabId(pane: MonopolyPane): string {
@@ -78,164 +74,10 @@ function panePanelId(pane: MonopolyPane): string {
   return `monopoly-pane-${pane}`
 }
 
-/**
- * The accessible name of a view's tab, or ``undefined`` when the tab needs no
- * more than its own label (S6/S16).
- *
- * Two views can have something waiting in them, and they wait for different
- * things: the table waits on the offers nobody has answered, and the wallet waits
- * on the actions the server offered on the seat's own properties, which are the
- * buttons its cards hold. Both are returned the same way, so the tab's visible
- * count and its announced one are built from a single value and cannot disagree.
- *
- * A bare count read aloud is a number with no meaning, so the strip keeps the
- * visible badge decorative and states the fact in the tab's name instead, where
- * a screen reader reaches it without reading a stray digit.
- */
-type PaneWaiting = { count: number; noun: string }
-
-function paneWaiting(
-  pane: MonopolyPane,
-  openOffers: number,
-  propertyActions: number,
-): PaneWaiting | null {
-  if (pane === 'mesa' && openOffers > 0) {
-    return { count: openOffers, noun: openOffers === 1 ? 'oferta abierta' : 'ofertas abiertas' }
-  }
-  if (pane === 'cartera' && propertyActions > 0) {
-    return {
-      count: propertyActions,
-      noun:
-        propertyActions === 1 ? 'acción sobre tus propiedades' : 'acciones sobre tus propiedades',
-    }
-  }
-  return null
-}
-
-/**
- * The view an arrow, Home or End key moves to, or ``null`` for a key the strip
- * does not handle (S1).
- *
- * The two arrows wrap around the ends so the last view never dead-ends. The
- * strip deliberately does not move focus itself: the roving ``tabIndex`` leaves
- * exactly the open view's tab reachable, so the view on screen and the tab the
- * keyboard reaches can never disagree.
- */
-function paneForKey(current: MonopolyPane, key: string): MonopolyPane | null {
-  const index = PANES.findIndex((pane) => pane.key === current)
-  switch (key) {
-    case 'ArrowRight':
-      return PANES[(index + 1) % PANES.length].key
-    case 'ArrowLeft':
-      return PANES[(index - 1 + PANES.length) % PANES.length].key
-    case 'Home':
-      return PANES[0].key
-    case 'End':
-      return PANES[PANES.length - 1].key
-    default:
-      return null
-  }
-}
-
-/**
- * The draft the negotiation block composes (S11).
- *
- * It is only the client's draft of one ``propose`` value: the receiver, the
- * properties to hand over and to ask for, and the two amounts. It never decides
- * whether the trade is legal -- S4 does that on the server -- and it is thrown
- * away once the composed value is submitted.
- */
-export type MonopolyTradeDraft = {
-  receiver: string | null
-  give: number[]
-  want: number[]
-  giveCash: number
-  wantCash: number
-}
-
-/** The draft a screen opens on: no receiver, nothing marked, no cash. */
-const EMPTY_TRADE_DRAFT: MonopolyTradeDraft = {
-  receiver: null,
-  give: [],
-  want: [],
-  giveCash: 0,
-  wantCash: 0,
-}
-
-/**
- * The actions another block of the panel draws, so the strip never draws them.
- *
- * The three answers to an offer have offer ids as options, so an offer's terms
- * are the only place they make sense, and ``confirm_card`` belongs to the card
- * dialog (S5 of ``monopoly-card-modal.md``): the strip is what stays on screen
- * in every view, and a second accept next to the dialog would offer the same
- * submission twice. They are never freeform, so they would otherwise be drawn.
- */
-const PANEL_OWNED_ACTIONS = new Set(['accept', 'reject', 'withdraw', 'confirm_card'])
-
-/**
- * The four actions that act on one property, and therefore belong on its card
- * (S14 of ``monopoly-view-switcher.md``).
- *
- * They are named here so the strip and the card agree on which options are the
- * card's business, and so a fifth one cannot be added to one side only.
- */
-const PROPERTY_ACTIONS = new Set(['build', 'sell', 'mortgage', 'unmortgage'])
-
-/** Board indexes in board order, without repeats (S3). */
-function boardIndexList(indexes: number[]): string {
-  return [...new Set(indexes)].sort((left, right) => left - right).join(',')
-}
-
-/**
- * Compose the canonical ``propose`` value (S3) from a draft, or ``null`` when
- * no receiver was picked yet.
- *
- * The grammar is the server's contract, not a rule this panel enforces:
- * comma-separated board indexes in board order with no spaces, integer amounts
- * never below zero, and the two sides joined by ``|``. The block composes
- * exactly this string and the server is free to reject it (S4).
- */
-function composeTradeValue(draft: MonopolyTradeDraft): string | null {
-  if (draft.receiver === null) return null
-  const giveCash = Math.max(0, Math.trunc(draft.giveCash))
-  const wantCash = Math.max(0, Math.trunc(draft.wantCash))
-  return (
-    `to=${draft.receiver};give=${boardIndexList(draft.give)};cash=${giveCash}` +
-    `|want=${boardIndexList(draft.want)};cash=${wantCash}`
-  )
-}
-
-/** Add or remove one board index from a draft selection. */
-function toggleIndex(indexes: number[], index: number): number[] {
-  return indexes.includes(index)
-    ? indexes.filter((candidate) => candidate !== index)
-    : [...indexes, index]
-}
-
-/** An amount from a number input, clamped to ``[0, max]``; empty reads ``0``. */
-function clampedCash(raw: string, max: number): number {
-  const parsed = Number.parseInt(raw, 10)
-  if (Number.isNaN(parsed)) return 0
-  return Math.min(Math.max(parsed, 0), Math.max(max, 0))
-}
-
-/** The printed names of a set of board indexes, or ``nada`` when there are none. */
-function propertyNames(indexes: number[]): string {
-  if (indexes.length === 0) return 'nada'
-  return indexes.map((index) => spaceAt(index).name).join(', ')
-}
-
 /** The values the server offered for one action, or an empty set. */
 function offeredOptions(actions: MonopolyAction[], name: string): Set<string> {
   const action = actions.find((candidate) => candidate.name === name)
   return new Set(action ? action.options : [])
-}
-
-function winnerLine(view: MonopolyView, match: MatchState<MonopolyView>): string {
-  if (!view.winner) return 'La partida ha terminado.'
-  if (view.winner === view.you) return 'Has ganado la partida.'
-  return `Ha ganado ${seatName(match, view.winner)}.`
 }
 
 type OwnGroup = {
@@ -329,64 +171,6 @@ function rentSummary(space: Space): string {
     return `Rentas impresas: ${RAILROAD_RENTS.map(formatMoney).join(' / ')} según ferrocarriles.`
   }
   return `Rentas impresas: ${UTILITY_DICE_MULTIPLIERS[0]}× los dados con uno, ${UTILITY_DICE_MULTIPLIERS[1]}× con los dos.`
-}
-
-/** The board index an option carries, or ``null`` when it is not one. */
-function optionIndex(option: string): number | null {
-  if (!/^\d+$/.test(option)) return null
-  const index = Number(option)
-  if (!Number.isInteger(index) || index < 0 || index >= BOARD_SIZE) return null
-  return index
-}
-
-/**
- * The cash one more level costs a street, whatever its current level (S3/S5).
- *
- * A house and a hotel cost the same ``houseCost``, so the price of the next
- * level is the difference between the property's development value now and one
- * level up. It is deliberately not the property's *total* value, and it never
- * guesses house versus hotel: the server does not publish that per option and
- * the client does not recompute the rule.
- */
-function buildPrice(deed: Deed, level: number): number {
-  const current = Math.min(level, MAX_HOUSE_LEVEL)
-  const next = Math.min(current + 1, HOTEL_LEVEL)
-  return developmentCost(deed, next) - developmentCost(deed, current)
-}
-
-/**
- * The label of one build or sell option (S11).
- *
- * These two actions' options are board indexes, so they are resolved through
- * the panel's own copy of the board data (``spaceAt``, ``deedFor``) instead of
- * printed raw. The prompt stays the server's verb. An option that is not a
- * street index falls back to the generic ``prompt: option`` so a malformed
- * payload degrades to a button, not a crashed screen.
- */
-function optionLabel(
-  action: MonopolyAction,
-  option: string,
-  buildings: Record<string, number>,
-): string {
-  const index = optionIndex(option)
-  if (index === null) return `${action.prompt}: ${option}`
-  const space = spaceAt(index)
-  if (!isPurchasable(space)) return `${action.prompt}: ${option}`
-  if (action.name === 'mortgage') {
-    return `${action.prompt} en ${space.name} · +${formatMoney(mortgageValue(index))}`
-  }
-  if (action.name === 'unmortgage') {
-    return `${action.prompt} en ${space.name} · −${formatMoney(mortgageLiftCost(index))}`
-  }
-  if (space.kind !== 'street') return `${action.prompt}: ${option}`
-  if (action.name === 'build') {
-    const level: number = buildings[String(index)] ?? 0
-    return `${action.prompt} en ${space.name} · ${formatMoney(buildPrice(deedFor(index), level))}`
-  }
-  if (action.name === 'sell') {
-    return `${action.prompt} en ${space.name} · +${formatMoney(sellBack(deedFor(index)))}`
-  }
-  return `${action.prompt}: ${option}`
 }
 
 /** One option a property card can draw, ready to become a button (S14). */
@@ -576,6 +360,69 @@ function cardDialog(
           {accept.prompt}
         </button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * The purchase actions the deed card carries under it (S5 of the deed dialog).
+ *
+ * While the card is open these two leave the persistent strip, so the same
+ * submission is never offered twice on one screen.
+ */
+const PURCHASE_ACTIONS = new Set(['buy', 'decline'])
+
+/**
+ * The space whose title deed the player is shown, or ``null`` (S4 of the deed
+ * dialog).
+ *
+ * It is the player's own decision only: a spectator never gets the card, and a
+ * space somebody already owns is no longer a purchase. A space nobody can buy
+ * has no deed to print.
+ */
+function deedPurchase(view: MonopolyView, spectating: boolean): number | null {
+  if (spectating) return null
+  const pending = view.pending
+  if (pending === null || pending.kind !== 'purchase') return null
+  if (view.owners[String(pending.space)] !== undefined) return null
+  if (!isPurchasable(spaceAt(pending.space))) return null
+  return pending.space
+}
+
+/** The title deed of the pending purchase, with the offered purchase actions. */
+function deedDialog(
+  view: MonopolyView,
+  busy: boolean,
+  onAction: (name: string, value: string | null) => void,
+  spectating: boolean,
+): ReactElement | null {
+  const space = deedPurchase(view, spectating)
+  if (space === null) return null
+  const actions = view.actions.filter((action) => PURCHASE_ACTIONS.has(action.name))
+  return (
+    <DeedCard
+      actions={actions}
+      busy={busy}
+      model={deedCardModel(space)}
+      onAction={onAction}
+    />
+  )
+}
+
+/**
+ * The wait shown while the viewer's piece is on its way to the cell (arrival
+ * gate).
+ *
+ * It sits where the purchase deed would go, so the player sees the table is
+ * busy instead of an empty strip. It has no visible text: the label is the
+ * accessible name, and the three dots are decoration.
+ */
+function arrivalLoader(): ReactElement {
+  return (
+    <div className="monopoly-arrival" role="status" aria-label="Tu ficha se está moviendo">
+      <span className="monopoly-arrival-dot" aria-hidden="true" />
+      <span className="monopoly-arrival-dot" aria-hidden="true" />
+      <span className="monopoly-arrival-dot" aria-hidden="true" />
     </div>
   )
 }
@@ -1153,6 +1000,14 @@ type MonopolyPanelLayoutProps = {
    * Without it the strip prints the amounts the view published.
    */
   capital?: CapitalStrip
+  /**
+   * Where the viewer's own piece is in its move (the arrival gate).
+   *
+   * Anything the cell gives -- the deed, the drawn card, the auction -- is kept
+   * off the page until the piece has landed, and a loader holds the place while
+   * it travels. The wrapper owns the clock; without it the layout is landed.
+   */
+  arrival?: ArrivalPhase
 }
 
 /**
@@ -1177,9 +1032,11 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
   const [angle, setAngle] = useState(0)
   const rollsScroll = useRollsScroll(match.view.rolls)
   const capital = useCashMotion(match.view.players, match)
+  const arrival = useOwnArrival(match)
   return (
     <MonopolyPanelLayout
       match={match}
+      arrival={arrival}
       busy={busy}
       onAction={onAction}
       selected={selected}
@@ -1190,10 +1047,8 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
       onViewChange={setPane}
       boardScene={
         <MonopolyTable3D
-          active={pane === 'tablero'}
           match={match}
           onSelect={setSelected}
-          seat={match.seatIndex ?? 0}
           selected={selected}
           angle={angle}
           onTurnBy={(radians) => setAngle((current) => current + radians)}
@@ -1207,6 +1062,63 @@ export function MonopolyPanel({ match, busy, onAction }: MatchRendererProps<Mono
       capital={capital}
     />
   )
+}
+
+/**
+ * Whether the viewer's own piece is still travelling to the cell it landed on
+ * (the arrival gate).
+ *
+ * A roll response already names the destination, but the figure on the table
+ * falls with the dice and walks there first, so the panel waits for the same
+ * moment the scene does (``arrivalPhase``). The first position the screen sees
+ * is only recorded: a rejoin mid-match must not wait for a move that happened
+ * before it arrived. A spectator, a seat the roster cannot find, or reduced
+ * motion (the figure does not animate) never waits and always reads
+ * ``arrived``.
+ *
+ * The run lives in a frame loop that the effect's cleanup cancels, so a new move
+ * restarts the wait instead of stacking a second one. Every effect run sets the
+ * phase, including the ones that start no run, so no stale phase survives.
+ */
+function useOwnArrival(match: MatchState<MonopolyView>): ArrivalPhase {
+  const reduced = usePrefersReducedMotion()
+  const { view } = match
+  const ownPosition =
+    view.you === undefined
+      ? undefined
+      : view.players.find((player) => player.seat === view.you)?.position
+  const [phase, setPhase] = useState<ArrivalPhase>('arrived')
+  const previous = useRef<number | undefined>(undefined)
+
+  useLayoutEffect(() => {
+    const before = previous.current
+    previous.current = ownPosition
+    const plan =
+      reduced || before === undefined || ownPosition === undefined
+        ? null
+        : walkPlan(before, ownPosition)
+    if (plan === null) {
+      setPhase('arrived')
+      return
+    }
+
+    const startedAt = performance.now()
+    let current: ArrivalPhase = 'rolling'
+    let frame = 0
+    setPhase('rolling')
+    const tick = (): void => {
+      const next = arrivalPhase(performance.now() - startedAt, plan)
+      if (next !== current) {
+        current = next
+        setPhase(next)
+      }
+      if (next !== 'arrived') frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [ownPosition, reduced])
+
+  return reduced ? 'arrived' : phase
 }
 
 /**
@@ -1406,30 +1318,40 @@ function RollHistory({
         {view.rolls.length === 0 ? (
           <p className="monopoly-rolls-empty">Todavía no se tiraron los dados.</p>
         ) : (
-          <ol aria-label="Tiradas de la partida" className="monopoly-rolls-list">
-            {view.rolls.map((roll) => {
-              const tone = seatTone(seatIndexOf(match.roster, roll.seat))
-              return (
-                <li className="monopoly-throw" key={roll.seq}>
-                  <span className="monopoly-throw-seat">
-                    <span
-                      aria-hidden="true"
-                      className="monopoly-throw-swatch"
-                      style={tone === null ? undefined : { background: tone }}
-                    />
-                    {seatName(match, roll.seat)}
-                  </span>
-                  <span className="monopoly-throw-dice">
-                    {`${roll.dice[0]} y ${roll.dice[1]}`}
-                  </span>
-                  <span className="monopoly-throw-total">
-                    {`(${roll.dice[0] + roll.dice[1]})`}
-                  </span>
-                  {roll.doubles && <span className="monopoly-throw-doubles">Dobles</span>}
-                </li>
-              )
-            })}
-          </ol>
+          <table aria-label="Tiradas de la partida" className="monopoly-rolls-table">
+            <thead>
+              <tr className="monopoly-rolls-head">
+                <th className="monopoly-rolls-col-seat" scope="col">Jugador</th>
+                <th className="monopoly-rolls-col-dice" scope="col">Dados</th>
+                <th className="monopoly-rolls-col-total" scope="col">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {view.rolls.map((roll) => {
+                const tone = seatTone(seatIndexOf(match.roster, roll.seat))
+                return (
+                  <tr className="monopoly-throw" key={roll.seq}>
+                    <td className="monopoly-throw-seat-cell">
+                      <span className="monopoly-throw-seat">
+                        <span
+                          aria-hidden="true"
+                          className="monopoly-throw-swatch"
+                          style={tone === null ? undefined : { background: tone }}
+                        />
+                        {seatName(match, roll.seat)}
+                      </span>
+                    </td>
+                    <td className="monopoly-throw-dice">
+                      {`${roll.dice[0]} y ${roll.dice[1]}`}
+                    </td>
+                    <td className="monopoly-throw-total">
+                      {roll.dice[0] + roll.dice[1]}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         )}
       </div>
     </aside>
@@ -1450,8 +1372,16 @@ export function MonopolyPanelLayout({
   sceneRotation,
   rollsScroll,
   capital,
+  arrival = 'arrived',
 }: MonopolyPanelLayoutProps) {
   const { view } = match
+  // While the piece is still on its way, the cell's outcome stays hidden: the
+  // centre strip gets a copy of the match without the drawn card and the open
+  // auction, so it cannot print them either.
+  const landed = arrival === 'arrived'
+  const centreMatch: MatchState<MonopolyView> = landed
+    ? match
+    : { ...match, view: { ...view, last_card: null, auction: null } }
   const own = view.you ? view.players.find((player) => player.seat === view.you) ?? null : null
   /**
    * Whether this screen holds no seat (S3 of ``monopoly-roll-history.md``).
@@ -1469,9 +1399,21 @@ export function MonopolyPanelLayout({
   // the tone, exactly as the owner badge on the board does.
   const ownName = typeof view.you === 'string' ? seatName(match, view.you) : null
   const ownTone = typeof view.you === 'string' ? seatTone(seatIndexOf(match.roster, view.you)) : null
+  // The piece the viewer chose in the room, read from the same roster entry as
+  // the name. Empty when the roster does not name the seat (the neutral piece).
+  const ownMarker =
+    typeof view.you === 'string'
+      ? (match.roster.find((entry) => entry.seat_id === view.you)?.game_marker ?? '')
+      : ''
   const canPropose = view.actions.some((action) => action.name === 'propose')
+  const purchaseOpen = deedPurchase(view, spectating) !== null
+  // A deed held back by the arrival gate counts as closed: no deed-open layout
+  // while the piece is travelling.
+  const deedOpen = landed && purchaseOpen
   const genericActions = view.actions.filter(
-    (action) => !PANEL_OWNED_ACTIONS.has(action.name),
+    (action) =>
+      !PANEL_OWNED_ACTIONS.has(action.name) &&
+      !(purchaseOpen && PURCHASE_ACTIONS.has(action.name)),
   )
   const openOffers = (view.offers ?? []).length
   const debt = view.phase === 'raising_cash' ? view.debt : null
@@ -1519,75 +1461,51 @@ export function MonopolyPanelLayout({
    *
    * The rendered table when the panel has one, and the flat board otherwise,
    * which is what a screen reader reads and what a test without a renderer
-   * sees (S6 of ``monopoly-3d-table.md``). It is one value so the spectator's
-   * history can sit beside it without drawing the board twice.
+   * sees (S6 of ``monopoly-3d-table.md``). The spectator's clipped mirror keeps
+   * exactly this value (S6 of ``monopoly-spectator-board.md``).
    */
-  const tablero =
+  const mirrorBoard =
     boardScene === undefined ? (
       <MonopolyBoard match={match} selected={selected} onSelect={onSelect} />
     ) : (
-      <div className="monopoly-scene">
-        {boardScene}
-        {/*
-          X8: the middle of the rendered board prints the game's name and the
-          deck counts on its own surface, so the card that used to float over
-          the middle is gone -- a card sits in the middle of the frame, and
-          the table can now rest at any angle (X7). What still needs HTML
-          keeps a thin strip at the bottom edge, out of the board's way.
-        */}
-        <div className="monopoly-scene-strip">
-          <MonopolyTableCentre match={match} placement="strip" selected={selected} />
-        </div>
-        {sceneRotation !== undefined && (
-          /*
-            X2: the board is turned by dragging it. These two stay in the DOM
-            as the keyboard path -- a drag has none -- and the stylesheet keeps
-            them clipped until one of them takes focus.
-          */
-          <div className="monopoly-scene-turns" role="group" aria-label="Giro del tablero">
-            <button
-              aria-label="Girar el tablero a la izquierda"
-              className="monopoly-viewport-button"
-              onClick={() => sceneRotation.onRotate(-1)}
-              type="button"
-            >
-              ↺
-            </button>
-            <button
-              aria-label="Girar el tablero a la derecha"
-              className="monopoly-viewport-button"
-              onClick={() => sceneRotation.onRotate(1)}
-              type="button"
-            >
-              ↻
-            </button>
-          </div>
-        )}
-        {/*
-          S6: the accessible board. A canvas is invisible to a screen reader
-          and unreachable by the keyboard, so the forty buttons are still
-          here -- clipped out of sight, never ``display: none``, because that
-          would take away both the tab order and the announcement.
-        */}
-        <div className="monopoly-table-mirror">
-          <MonopolyBoard
-            centre="print"
-            match={match}
-            onFocus={onSelect}
-            onSelect={onSelect}
-            selected={selected}
-          />
-        </div>
-      </div>
+      <MonopolyBoard
+        centre="print"
+        match={match}
+        onFocus={onSelect}
+        onSelect={onSelect}
+        selected={selected}
+      />
     )
 
-  return (
-    <section className="monopoly-panel" aria-label="Mesa de Monopoly">
-      {view.finished && !view.ended_by_abandon && view.winner && (
-        <p className="monopoly-winner" role="status">
-          {winnerLine(view, match)}
-        </p>
-      )}
+  /**
+   * The flat board the player keeps for keyboard and screen readers only.
+   *
+   * It carries no centre facts on purpose: with a scene the player reads those
+   * in the visible strip of the ``Tablero`` pane, and announcing them twice
+   * would be a defect.
+   */
+  const playerMirror =
+    boardScene === undefined ? null : (
+      <MonopolyBoard
+        centre="none"
+        match={match}
+        onFocus={onSelect}
+        onSelect={onSelect}
+        selected={selected}
+      />
+    )
+
+  // A status, not a control: the spectator keeps it too (S2 of spectator-board).
+  const winnerStatus =
+    view.finished && !view.ended_by_abandon && view.winner ? (
+      <p className="monopoly-winner" role="status">
+        {winnerLine(view, match)}
+      </p>
+    ) : null
+
+  const chrome = (
+    <>
+      {winnerStatus}
 
       {/*
         The viewer's own colour, in one place no view can hide.
@@ -1598,7 +1516,7 @@ export function MonopolyPanelLayout({
         whose. This chip sits outside every pane and above the tab strip, and it
         sticks to the top of the screen, so switching view -- or scrolling the
         board -- never takes the reference away. The tone is never alone: the
-        swatch prints the seat's initial and the name is written beside it.
+        swatch prints the seat's chosen piece and the name is written beside it.
 
         It follows the rule the action bar already follows: what a view change
         must not take away stays outside the panes.
@@ -1614,9 +1532,9 @@ export function MonopolyPanelLayout({
             <span
               aria-hidden="true"
               className="monopoly-seat-identity-swatch"
-              style={ownTone === null ? undefined : { background: ownTone }}
+              style={ownTone === null ? undefined : { borderColor: ownTone }}
             >
-              {initialOf(ownName)}
+              <MarkerFigure marker={ownMarker} />
             </span>
             <span className="monopoly-seat-identity-name">{ownName}</span>
             {cashAmount(own, capital)}
@@ -1673,6 +1591,8 @@ export function MonopolyPanelLayout({
         whichever view is open they are on screen: changing view can never hide
         an obligation the seat still has to answer.
       */}
+      {landed ? deedDialog(view, busy, onAction, spectating) : arrival === 'moving' && arrivalLoader()}
+
       {(debt !== null || stripButtons.length > 0) && (
         <div className="monopoly-persistent">
           {debt !== null && (
@@ -1701,11 +1621,16 @@ export function MonopolyPanelLayout({
         'tablero',
         spectating ? (
           <div className="monopoly-tablero-with-rolls">
-            {tablero}
+            {mirrorBoard}
             <RollHistory match={match} scroll={rollsScroll} view={view} />
           </div>
+        ) : boardScene === undefined ? (
+          mirrorBoard
         ) : (
-          tablero
+          /* With a scene the board is the canvas, so the tab carries the facts
+             the player would otherwise lose: turn, last roll, card, auction and
+             the tapped space. */
+          <MonopolyTableCentre match={centreMatch} placement="strip" selected={selected} />
         ),
       )}
 
@@ -1764,7 +1689,7 @@ export function MonopolyPanelLayout({
                     </span>
                     <span className="monopoly-player-cash">{formatMoney(player.cash)}</span>
                     <span className="monopoly-player-position">
-                      {spaceAt(player.position).name}
+                      {displaySpaceName(spaceAt(player.position))}
                     </span>
                     {player.in_jail && <span className="monopoly-player-jail">En la cárcel</span>}
                     {player.eliminated && (
@@ -1797,11 +1722,83 @@ export function MonopolyPanelLayout({
             </div>
           )}
 
-          {view.auction !== null && auctionBlock(view.auction, match)}
+          {landed && view.auction !== null && auctionBlock(view.auction, match)}
         </>,
       )}
 
-      {cardDialog(view, busy, onAction)}
+      {landed && cardDialog(view, busy, onAction)}
+    </>
+  )
+
+  if (boardScene === undefined) {
+    return (
+      <section
+        className={deedOpen ? 'monopoly-panel monopoly-panel-deed' : 'monopoly-panel'}
+        aria-label="Mesa de Monopoly"
+      >
+        {chrome}
+      </section>
+    )
+  }
+
+  return (
+    <section
+      className={
+        spectating
+          ? 'monopoly-panel monopoly-panel-scene monopoly-panel-hybrid monopoly-panel-spectator'
+          : `monopoly-panel monopoly-panel-scene monopoly-panel-hybrid${deedOpen ? ' monopoly-panel-deed' : ''}`
+      }
+      aria-label="Mesa de Monopoly"
+    >
+      <div className="monopoly-scene">
+        {boardScene}
+        {sceneRotation !== undefined && (
+          <div className="monopoly-scene-turns" role="group" aria-label="Giro del tablero">
+            <button
+              aria-label="Girar el tablero a la izquierda"
+              className="monopoly-viewport-button"
+              onClick={() => sceneRotation.onRotate(-1)}
+              type="button"
+            >
+              ↺
+            </button>
+            <button
+              aria-label="Girar el tablero a la derecha"
+              className="monopoly-viewport-button"
+              onClick={() => sceneRotation.onRotate(1)}
+              type="button"
+            >
+              ↻
+            </button>
+          </div>
+        )}
+        {/* S3/S7 of monopoly-html-controls: the player with a seat reads the
+            chrome as visible HTML in the controls column. The spectator sees
+            only the roll history beside the board (S1, S2 of
+            monopoly-spectator-board); the clipped mirror keeps the flat board
+            for screen readers and keyboards, and no history, tab or button. */}
+        {spectating ? (
+          <>
+            <div className="monopoly-table-mirror">
+              {mirrorBoard}
+              {/* The cash live region stays: it is already visually hidden and
+                  a screen reader spectator keeps the announcements. */}
+              {cashAnnounceRegion(capital)}
+            </div>
+            <div className="monopoly-controls monopoly-controls-spectator">
+              {winnerStatus}
+              <RollHistory match={match} scroll={rollsScroll} view={view} />
+            </div>
+          </>
+        ) : (
+          <>
+            {/* The flat board is the accessible mirror, never a second board on
+                screen: the canvas already draws the table. */}
+            <div className="monopoly-table-mirror">{playerMirror}</div>
+            <div className="monopoly-controls">{chrome}</div>
+          </>
+        )}
+      </div>
     </section>
   )
 }

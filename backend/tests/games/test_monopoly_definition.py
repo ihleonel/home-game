@@ -81,7 +81,7 @@ class MonopolyDefinitionTests(SimpleTestCase):
                 'perro',
                 'barco',
                 'gato',
-                'plancha',
+                'carretilla',
                 'botin',
                 'dedal',
                 'pinguino',
@@ -308,7 +308,7 @@ class MonopolyDefinitionTests(SimpleTestCase):
             [
                 {
                     'name': 'roll',
-                    'prompt': 'Tirá los dados.',
+                    'prompt': 'Lanzar dados',
                     'options': [],
                     'freeform': False,
                 },

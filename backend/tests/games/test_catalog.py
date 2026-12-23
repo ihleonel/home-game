@@ -86,7 +86,7 @@ class GameCatalogApiTests(APITestCase):
                 ('perro', 'Perro'),
                 ('barco', 'Barco'),
                 ('gato', 'Gato'),
-                ('plancha', 'Plancha'),
+                ('carretilla', 'Carretilla'),
                 ('botin', 'Botín'),
                 ('dedal', 'Dedal'),
                 ('pinguino', 'Pingüino'),

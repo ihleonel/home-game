@@ -126,6 +126,24 @@ export function sellBack(deed: Deed): number {
 }
 
 /**
+ * The rows of a street's printed rent schedule, in the deed's order.
+ *
+ * Level 1 is the unimproved rent, 2 the rent with the whole group held and 3
+ * to 7 the levels of ``rentForLevel``. The chart in the table's centre and the
+ * console's card both print these labels, so they live beside the scale they
+ * name instead of in one of the two readers.
+ */
+export const RENT_ROW_LABELS: readonly string[] = [
+  'Renta base',
+  'Con grupo completo',
+  '1 casa',
+  '2 casas',
+  '3 casas',
+  '4 casas',
+  'Hotel',
+]
+
+/**
  * The Spanish label of a built level: ``1 casa`` … ``4 casas`` and ``Hotel``.
  *
  * It lives beside the level constants because it names the same scale the rest

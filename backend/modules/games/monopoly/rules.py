@@ -350,7 +350,7 @@ def _managing_specs(state: Mapping, seat: str) -> tuple[ActionSpec, ...]:
                 prompt='Levantá la hipoteca',
             )
         )
-    specs.append(ActionSpec(name=ACTION_END_TURN, prompt='Terminá tu turno.'))
+    specs.append(ActionSpec(name=ACTION_END_TURN, prompt='Terminar turno'))
     return tuple(specs)
 
 
@@ -722,7 +722,7 @@ def _phase_specs(state: Mapping, seat: str) -> tuple[ActionSpec, ...]:
     if seat not in _phase_actors(state):
         return ()
     if phase == PHASE_AWAITING_ROLL:
-        specs = [ActionSpec(name=ACTION_ROLL, prompt='Tirá los dados.')]
+        specs = [ActionSpec(name=ACTION_ROLL, prompt='Lanzar dados')]
         if player['in_jail'] and player['jail_cards']:
             specs.append(
                 ActionSpec(
@@ -760,10 +760,10 @@ def _phase_specs(state: Mapping, seat: str) -> tuple[ActionSpec, ...]:
                 specs.append(
                     ActionSpec(
                         name=ACTION_BUY,
-                        prompt=f'Comprá {board.space_at(index).name} por ${price}.',
+                        prompt='Comprar',
                     )
                 )
-            specs.append(ActionSpec(name=ACTION_DECLINE, prompt='No la compres.'))
+            specs.append(ActionSpec(name=ACTION_DECLINE, prompt='No Comprar'))
             return tuple(specs)
         if pending.get('kind') == 'income_tax':
             return (

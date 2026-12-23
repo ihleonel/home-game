@@ -104,8 +104,15 @@ export const SEAT_FOV = 32
 export const MIN_FOV = 24
 export const MAX_FOV = 68
 
-/** How much room the near corner keeps from the frame's edge. */
-export const CORNER_MARGIN = 1.14
+/**
+ * How much room the board's corners keep from the frame's edge.
+ *
+ * 1.06 rather than 1.14: at 1.14 the board filled only about 88 % of the binding
+ * dimension and a phone framed a band of empty table. The six percent that remains
+ * is what the printed slab's edge and antialiasing need so they do not touch the
+ * frame; measured with headless captures, the board now fills about 95 % of the width.
+ */
+export const CORNER_MARGIN = 1.06
 
 /** Corners are ten spaces apart, like the ring's own shift. */
 const CORNER_INDEX_STEP = BOARD_SIZE / 4
@@ -172,6 +179,15 @@ export function seatAzimuth(seatIndex: number): number {
   const camera = cameraFor(seatIndex).position
   return Math.atan2(camera.z - BOARD_CENTER.z, camera.x - BOARD_CENTER.x)
 }
+
+/**
+ * The seat whose corner the fixed isometric camera stands over.
+ *
+ * One camera serves every viewer now, so the automatic turn aims the seat on turn
+ * at this corner and not at the viewer's own: that is where "the front of the
+ * board" is on screen.
+ */
+export const CAMERA_SEAT = 0
 
 /**
  * How far the board has to turn to bring ``point`` towards the seat's camera
@@ -328,4 +344,86 @@ export function rotationLookingAt(position: Point3, target: Point3): CameraRotat
   const pitch = Math.asin(dy / length)
   const yaw = Math.atan2(-dx, -dz)
   return { x: pitch, y: yaw, order: 'YXZ' }
+}
+
+/** The field of view that keeps every listed point inside a frame of ``aspect``. */
+export function fovForPoints(
+  position: Point3,
+  target: Point3,
+  points: readonly Point3[],
+  aspect: number,
+): number {
+  return points.reduce(
+    (widest, point) => Math.max(widest, fovForAspect(position, target, point, aspect)),
+    0,
+  )
+}
+
+/**
+ * A board point after the table's turn: rotated around the board's centre with
+ * three's own Y sense, which is what maps a piece's board position to its world
+ * position once the player has turned the table.
+ */
+export function turnedPoint(point: Point3, angle: number): Point3 {
+  const dx = point.x - BOARD_CENTER.x
+  const dz = point.z - BOARD_CENTER.z
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  return {
+    x: BOARD_CENTER.x + dx * cos + dz * sin,
+    y: point.y,
+    z: BOARD_CENTER.z - dx * sin + dz * cos,
+  }
+}
+
+/** The elevation of the fixed isometric view, in degrees (S1 of ``monopoly-go-look.md``). */
+export const ISO_ELEVATION_DEGREES = 38
+
+/** The azimuth of the isometric view: a corner, so the square reads as a diamond. */
+export const ISO_AZIMUTH_DEGREES = 45
+
+/** How far out the camera stands along the isometric ray, in cells. */
+export const ISO_DISTANCE = 26
+
+/**
+ * The fixed isometric camera of the match view (S1 of ``monopoly-go-look.md``).
+ *
+ * It looks at ``focus`` (the board's middle by default) from its +x/+z corner,
+ * 38 degrees above the table. The field of view is solved once about the board
+ * itself, not about the focus: following a piece translates the camera without
+ * changing its angle or its zoom, so the board keeps the same scale while the
+ * player's own piece stays under the eye.
+ */
+export function isoCamera(aspect: number = 4 / 3, focus: Point3 = BOARD_CENTER): SeatCamera {
+  const azimuth = (ISO_AZIMUTH_DEGREES * Math.PI) / 180
+  const elevation = (ISO_ELEVATION_DEGREES * Math.PI) / 180
+  const horizontal = Math.cos(elevation) * ISO_DISTANCE
+  const offset: Point3 = {
+    x: Math.sin(azimuth) * horizontal,
+    y: Math.sin(elevation) * ISO_DISTANCE,
+    z: Math.cos(azimuth) * horizontal,
+  }
+  const centred: Point3 = {
+    x: BOARD_CENTER.x + offset.x,
+    y: BOARD_CENTER.y + offset.y,
+    z: BOARD_CENTER.z + offset.z,
+  }
+  const corners: Point3[] = [
+    { x: 0, y: 0, z: 0 },
+    { x: GRID_SIZE, y: 0, z: 0 },
+    { x: GRID_SIZE, y: 0, z: GRID_SIZE },
+    { x: 0, y: 0, z: GRID_SIZE },
+  ]
+  const target: Point3 = { x: focus.x, y: 0, z: focus.z }
+  const position: Point3 = {
+    x: target.x + offset.x,
+    y: offset.y,
+    z: target.z + offset.z,
+  }
+  return {
+    position,
+    target,
+    rotation: rotationLookingAt(position, target),
+    fov: fovForPoints(centred, BOARD_CENTER, corners, aspect),
+  }
 }

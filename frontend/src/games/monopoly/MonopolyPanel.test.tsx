@@ -1,13 +1,17 @@
-import { isValidElement } from 'react'
+import { Fragment, isValidElement } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { MatchSeatRosterEntry } from '../matchRoster'
 import type { MatchState } from '../registry'
 import { BOARD } from './board'
+import { inkPath } from './figurePath'
 import { SEAT_TONES } from './display'
+import type { ArrivalPhase } from './arrival'
 import { MonopolyPanel, MonopolyPanelLayout } from './MonopolyPanel'
-import type { CapitalStrip, MonopolyPane, MonopolyTradeDraft } from './MonopolyPanel'
+import type { CapitalStrip } from './MonopolyPanel'
+import type { MonopolyPane } from './panes'
+import type { MonopolyTradeDraft } from './trade'
 import type { CashMotion } from './cashMotion'
 import type { MonopolyAction, MonopolyOffer, MonopolyPlayer, MonopolyView } from './view'
 
@@ -89,6 +93,7 @@ type LayoutOptions = {
   sceneRotation?: { angle: number; onRotate: (direction: 1 | -1) => void }
   selected?: number | null
   capital?: CapitalStrip
+  arrival?: ArrivalPhase
 }
 
 function layoutProps(rawView: MonopolyView, options: LayoutOptions = {}): LayoutProps {
@@ -105,6 +110,7 @@ function layoutProps(rawView: MonopolyView, options: LayoutOptions = {}): Layout
     boardScene: options.boardScene,
     sceneRotation: options.sceneRotation,
     capital: options.capital,
+    arrival: options.arrival,
   }
 }
 
@@ -982,7 +988,23 @@ describe('the viewer\'s own seat colour', () => {
     )
   }
 
-  it('keeps the viewer\'s tone, initial and name on screen whichever view is open', () => {
+  it('shows the viewer\'s own piece in the chip, not the initial of the name', () => {
+    // The chip is the one place the player reads their own identity from, and
+    // the piece they chose is that identity. The initial stays on the board and
+    // in the players list; the chip swaps it for the silhouette on the token.
+    const ana = paintedChips(view())[0]
+    const markup = renderToStaticMarkup(ana)
+
+    expect(markup).toMatch(/<svg[^>]*class="monopoly-marker"/)
+    expect(markup).toContain(`d="${inkPath('sombrero')}"`)
+    expect(markup).not.toMatch(/monopoly-seat-identity-swatch[^>]*>A<\/span>/)
+    expect(markup).toMatch(/monopoly-seat-identity-name[^>]*>Ana<\/span>/)
+
+    const beto = renderToStaticMarkup(paintedChips(view({ you: 'seat-1' }))[0])
+    expect(beto).toContain(`d="${inkPath('perro')}"`)
+  })
+
+  it('keeps the viewer\'s tone, marker and name on screen whichever view is open', () => {
     // The board, the wallet and the table each print a different set of facts,
     // and the players list -- the only other place a seat's tone is spelled out
     // as a legend -- lives in one view of three. Changing view is exactly when
@@ -998,16 +1020,17 @@ describe('the viewer\'s own seat colour', () => {
       // over the swatch is what made the panel read as a data sheet, the same
       // reason the wallet dropped the word "Capital" over its number.
       expect(markup).not.toContain('Tu color')
-      expect(markup).toContain(`background:${SEAT_TONES[0]}`)
-      expect(markup).toMatch(/monopoly-seat-identity-swatch[^>]*>A<\/span>/)
+      expect(markup).toContain(`border-color:${SEAT_TONES[0]}`)
+      expect(markup).toMatch(/<svg[^>]*class="monopoly-marker"/)
       expect(markup).toMatch(/monopoly-seat-identity-name[^>]*>Ana<\/span>/)
     }
   })
 
-  it('keeps the initial and drops only the tone for a seat the roster cannot name', () => {
+  it('keeps the marker and drops only the tone for a seat the roster cannot name', () => {
     // The tone is presentation keyed on the roster index, so a seat the roster
-    // does not name keeps its place -- name and initial -- and loses only the
-    // colour, exactly as the board's owner badge does.
+    // does not name keeps its place -- name and piece -- and loses only the
+    // colour, exactly as the board's owner badge does. With no marker on the
+    // roster the piece is the neutral counter.
     const rawView = view()
     const unnamed = { ...matchFor(rawView), roster: [] }
     const page = renderToStaticMarkup(
@@ -1016,17 +1039,21 @@ describe('the viewer\'s own seat colour', () => {
 
     expect(page).toContain('monopoly-seat-identity-swatch')
     expect(page).not.toContain('monopoly-seat-identity-swatch" style=')
-    expect(page).toMatch(/monopoly-seat-identity-swatch[^>]*>J<\/span>/)
+    expect(page).toMatch(/<svg[^>]*class="monopoly-marker"/)
+    expect(page).toContain(`d="${inkPath('ficha')}"`)
+    expect(page).not.toMatch(/monopoly-seat-identity-swatch[^>]*>J<\/span>/)
     expect(page).toContain('Jugador')
   })
 
-  it('claims no colour for a spectator, who has no seat to colour', () => {
+  it('claims no colour and no piece for a spectator, who has no seat', () => {
     const page = panelMarkup(view({ you: undefined }))
 
     expect(paintedChips(view({ you: undefined }))).toHaveLength(1)
     expect(page).toContain('monopoly-seat-identity')
     expect(page).toContain('Espectador')
-    expect(page).not.toContain('monopoly-seat-identity-swatch')  })
+    expect(page).not.toContain('monopoly-seat-identity-swatch')
+    expect(page).not.toContain('monopoly-marker')
+  })
 })
 
 describe('the monopoly negotiation panel', () => {
@@ -1527,52 +1554,77 @@ describe('the monopoly 3d table', () => {
     const inside = hostElements(scene[0])
     expect(inside.some((element) => (element.props as { children?: ReactNode }).children === 'escena')).toBe(true)
 
-    // X8: the rendered board prints the name and the deck counts on its own
-    // surface, so what rides over it is a strip at the bottom edge -- the same
-    // block the spectator reads inside the flat one, without the printed band.
-    const strip = elementsWithClass(rawView, 'monopoly-scene-strip', options)
-    expect(strip).toHaveLength(1)
-    const inStrip = hostElements(strip[0])
-    expect(inStrip.some((element) => classesOf(element).includes('monopoly-centre'))).toBe(true)
-    expect(inStrip.some((element) => classesOf(element).includes('monopoly-centre-band'))).toBe(false)
+    // The strip under the rendered board is gone too: nothing HTML rides over the
+    // canvas any more, and its facts moved to the accessible mirror (S2, S3 of
+    // monopoly-full-3d).
+    expect(elementsWithClass(rawView, 'monopoly-scene-strip', options)).toHaveLength(0)
     // And the old card over the middle is gone: it sat in the middle of the
     // frame, which stopped being the middle of the board when the table could
     // rest at any angle (X7).
     expect(elementsWithClass(rawView, 'monopoly-scene-centre', options)).toHaveLength(0)
 
-    // And the flat board is still there, with its middle empty: it is the
-    // accessible mirror, so announcing the turn twice would be a defect.
-    const mirror = elementsWithClass(rawView, 'monopoly-table-mirror', options)
+    // The spectator keeps the flat board clipped in the accessible mirror, with
+    // its middle empty: it is what a screen reader reads there, and the canvas
+    // HUD is what they see. The player with a seat reads the same facts in the
+    // visible controls instead (monopoly-html-controls, S3, S7).
+    const spectator = view({ you: undefined })
+    const mirror = elementsWithClass(spectator, 'monopoly-table-mirror', options)
     expect(mirror).toHaveLength(1)
     const mirrored = hostElements(mirror[0])
     expect(mirrored.some((element) => classesOf(element).includes('monopoly-board'))).toBe(true)
     // X8: the name and the deck counts are painted on the rendered board, so the
-    // mirror carries them; the status lines are not repeated there.
+    // mirror carries them. The status lines are announced by the mirror too,
+    // because the strip that used to say them is gone (monopoly-full-3d, S3).
     expect(mirrored.some((element) => classesOf(element).includes('monopoly-centre-print'))).toBe(true)
-    expect(mirrored.some((element) => classesOf(element).includes('monopoly-turn'))).toBe(false)
+    expect(mirrored.some((element) => classesOf(element).includes('monopoly-turn'))).toBe(true)
     // Exactly one board in the tab, and it is the mirror's.
-    expect(elementsWithClass(rawView, 'monopoly-board', options)).toHaveLength(1)
+    expect(elementsWithClass(spectator, 'monopoly-board', options)).toHaveLength(1)
+    expect(elementsWithClass(rawView, 'monopoly-controls', options)).toHaveLength(1)
   })
 
-  it('carries every fact the card carried in the strip under the board', () => {
-    // X8: the card is gone, so nothing it showed may go with it. The turn, the
-    // throw, the drawn card, the open auction and the tapped space all have to be
-    // in the strip, which is the only HTML left over the rendered board.
+  it('moves every fact the strip carried into the visible controls, with no strip left in the panel', () => {
+    // monopoly-full-3d (S2, S3): the strip under the board is removed, so the
+    // turn, the throw, the drawn card, the open auction and the tapped space must
+    // all be announced by the mirror instead. Nothing may be lost to a screen reader.
     const rawView = view({
       last_roll: [3, 4],
       last_card: { deck: 'chance', id: 'ch-1', title: 'Avanza a GO' },
       auction: { space: 1, high_bid: 60, high_bidder: 'seat-1', waiting_for: ['seat-0'] },
     })
     const page = panelMarkup(rawView, { boardScene: <span>escena</span>, selected: 1 })
-    const strip = page.slice(page.indexOf('monopoly-scene-strip'))
+    expect(page).not.toContain('monopoly-scene-strip')
+
+    const controls = elementsWithClass(rawView, 'monopoly-controls', { boardScene: <span>escena</span>, selected: 1 })
+    expect(controls).toHaveLength(1)
+    const mirrorPage = renderToStaticMarkup(controls[0])
     expect([
-      strip.includes('monopoly-turn'),
-      strip.includes('Última tirada: 3 y 4'),
-      strip.includes('Suerte: Avanza a GO'),
-      strip.includes('Subasta de'),
-      strip.includes('monopoly-detail-name'),
-      strip.includes('Avenida Mediterráneo'),
+      mirrorPage.includes('monopoly-turn'),
+      mirrorPage.includes('Última tirada: 3 y 4'),
+      mirrorPage.includes('Suerte: Avanza a GO'),
+      mirrorPage.includes('Subasta de Avenida Mediterráneo'),
+      mirrorPage.includes('monopoly-detail-name'),
+      mirrorPage.includes('Avenida Mediterráneo'),
     ]).toEqual([true, true, true, true, true, true])
+  })
+
+  it('names the departure space Salida in the mirrored tapped-space detail, never GO', () => {
+    const rawView = view()
+    const options = { boardScene: <span>escena</span>, selected: 0 }
+    const controls = elementsWithClass(rawView, 'monopoly-controls', options)
+    expect(controls).toHaveLength(1)
+    const mirrorPage = renderToStaticMarkup(controls[0])
+
+    expect(mirrorPage).toMatch(/monopoly-detail-name[^>]*>Salida</)
+    expect(mirrorPage).not.toContain('<p class="monopoly-detail-kind">Salida</p>')
+    expect(mirrorPage).not.toContain('>GO<')
+  })
+
+  it('names the departure space Salida where each seat stands, never GO', () => {
+    // The players list prints each seat's current space; a seat on the start must read as Salida.
+    const page = panelMarkup(view())
+
+    expect(page).toMatch(/monopoly-player-position[^>]*>Salida</)
+    expect(page).not.toContain('>GO<')
   })
 
   it('keeps the flat board in the tab when no scene is injected', () => {
@@ -1587,8 +1639,8 @@ describe('the monopoly 3d table', () => {
     const onSelect = vi.fn()
     const rawView = view()
     const options = { boardScene: <span>escena</span>, onSelect }
-    const go = elementsWithClass(rawView, 'monopoly-space', options).find((element) =>
-      ((element.props as { 'aria-label'?: string })['aria-label'] ?? '').startsWith('GO'),
+    const go = elementsWithClass(rawView, 'monopoly-space', options).find(
+      (element) => (element.props as { 'data-kind'?: string })['data-kind'] === 'go',
     )
     expect(go).toBeDefined()
     ;(go?.props as { onFocus: () => void }).onFocus()
@@ -1643,23 +1695,43 @@ describe('the spectator roll history', () => {
     expect(page).toContain('Historial de tiradas')
     expect(page).toContain('Beto')
     expect(page).toContain('4 y 6')
-    expect(page).toContain('(10)')
+    expect(page).toContain('monopoly-throw-total">10<')
     expect(page).toContain('Ana')
     expect(page).toContain('5 y 5')
-    expect(page).toContain('(10)')
+    expect(page).toContain('monopoly-throw-total">10<')
   })
 
-  it('marks a double and leaves the rest unmarked', () => {
-    const rows = elementsWithClass(spectatorView(), 'monopoly-throw')
+  it('draws the history as a table with the three visible columns', () => {
+    const page = panelMarkup(spectatorView())
+    const head = page.match(/<thead>[\s\S]*?<\/thead>/)?.[0] ?? ''
+    const headers = [...head.matchAll(/<th [^>]*scope="col"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1])
 
-    expect(rows).toHaveLength(2)
-    const marked = rows.filter((row) =>
-      hostElements(row).some((element) => classesOf(element).includes('monopoly-throw-doubles')),
-    )
-    expect(marked).toHaveLength(1)
-    // The double is the newest throw: the 5 and 5 of the second row.
-    expect(marked[0].key).toBe('8')
-    expect(panelMarkup(spectatorView()).match(/Dobles/g)).toHaveLength(1)
+    expect(page).toContain('<table aria-label="Tiradas de la partida" class="monopoly-rolls-table">')
+    expect(page).not.toContain('monopoly-rolls-list')
+    expect(headers).toEqual(['Jugador', 'Dados', 'Total'])
+    expect(page).toMatch(/<tbody>[\s\S]*<\/tbody>/)
+  })
+
+  it('gives each roll its own tr inside the tbody', () => {
+    const page = panelMarkup(spectatorView())
+    const body = page.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1] ?? ''
+
+    expect(body.match(/<tr class="monopoly-throw"/g)).toHaveLength(2)
+    expect(elementsWithClass(spectatorView(), 'monopoly-throw').every((row) => row.type === 'tr')).toBe(true)
+  })
+
+  it('does not mark double throws in the history rows', () => {
+    const page = panelMarkup(spectatorView())
+
+    expect(elementsWithClass(spectatorView(), 'monopoly-throw')).toHaveLength(2)
+    expect(page).not.toContain('monopoly-throw-doubles')
+    expect(page).not.toContain('>Dobles<')
+  })
+
+  it('omits the doubles cell from every history row', () => {
+    const cells = elementsWithClass(spectatorView(), 'monopoly-throw-doubles-cell')
+
+    expect(cells).toHaveLength(0)
   })
 
   it('keys each row by its own seq, so a sliding window never reuses one', () => {
@@ -1672,19 +1744,23 @@ describe('the spectator roll history', () => {
     const page = panelMarkup(spectatorView({ rolls: [] }))
 
     expect(page).toContain('Todavía no se tiraron los dados.')
+    expect(page).not.toContain('monopoly-rolls-table')
     expect(elementsWithClass(spectatorView({ rolls: [] }), 'monopoly-throw')).toHaveLength(0)
   })
 
-  it('wraps the table and the history together, so the layout can place them', () => {
+  it('keeps the history out of the clipped mirror, so the title is never drawn twice', () => {
     const page = spectatorView()
-    const wrapper = elementsWithClass(page, 'monopoly-tablero-with-rolls', {
-      boardScene: <div className="scratch-scene" />,
-    })
+    const options = { boardScene: <div className="scratch-scene" /> }
 
-    expect(wrapper).toHaveLength(1)
-    const inside = hostElements(wrapper[0]).map((element) => classesOf(element))
-    expect(inside.some((classes) => classes.includes('scratch-scene'))).toBe(true)
-    expect(inside.some((classes) => classes.includes('monopoly-rolls'))).toBe(true)
+    // The mirror carries the flat board only; the history is the one visible copy.
+    expect(elementsWithClass(page, 'monopoly-tablero-with-rolls', options)).toHaveLength(0)
+    const mirror = hostElements(elementsWithClass(page, 'monopoly-table-mirror', options)[0])
+    expect(mirror.some((element) => classesOf(element).includes('monopoly-rolls'))).toBe(false)
+
+    const scene = elementsWithClass(page, 'monopoly-scene', options)
+    expect(
+      hostElements(scene[0]).some((element) => classesOf(element).includes('scratch-scene')),
+    ).toBe(true)
   })
 
   it('draws no history for a player, who has a seat of their own', () => {
@@ -1786,8 +1862,8 @@ describe('the capital beside the seats', () => {
       expect(markup).not.toContain('Tu color')
       expect(markup).toContain('Ana')
       expect(markup).toContain('$1.500')
-      // The tone is never the only cue: the swatch prints the initial too.
-      expect(markup).toMatch(/monopoly-seat-identity-swatch[^>]*>A<\/span>/)
+      // The tone is never the only cue: the swatch carries the piece too.
+      expect(markup).toMatch(/<svg[^>]*class="monopoly-marker"/)
     }
   })
 
@@ -1900,5 +1976,499 @@ describe('the capital beside the seats', () => {
     // change of the match would be announced to nobody.
     const [quiet] = elementsWithClass(view(), 'monopoly-cash-announce')
     expect(textContentOf(quiet)).toBe('')
+  })
+})
+
+describe('the chrome host when the scene is present', () => {
+  const scene = { boardScene: <span data-testid="scene">escena</span> }
+
+  it('gives the player visible controls and keeps the flat board clipped, never a second board', () => {
+    const rawView = view()
+    const controls = elementsWithClass(rawView, 'monopoly-controls', scene)
+    const mirrors = elementsWithClass(rawView, 'monopoly-table-mirror', scene)
+
+    expect(controls).toHaveLength(1)
+    expect(mirrors).toHaveLength(1)
+    const hosted = hostElements(controls[0])
+    expect(hosted.some((element) => classesOf(element).includes('monopoly-tab'))).toBe(true)
+    // The only flat board lives in the clipped mirror; the canvas draws the table.
+    expect(hosted.some((element) => classesOf(element).includes('monopoly-board'))).toBe(false)
+    const mirrored = hostElements(mirrors[0])
+    expect(mirrored.some((element) => classesOf(element).includes('monopoly-board'))).toBe(true)
+    expect(mirrored.some((element) => classesOf(element).includes('monopoly-tab'))).toBe(false)
+    // And the Tablero pane carries the seat facts the canvas no longer spells out.
+    expect(hosted.some((element) => classesOf(element).includes('monopoly-centre-strip'))).toBe(true)
+    expect(hosted.some((element) => classesOf(element).includes('monopoly-turn'))).toBe(true)
+  })
+
+  it('keeps the spectator on the clipped flat board and the history in the visible controls', () => {
+    const rawView = view({ you: undefined })
+    const mirror = elementsWithClass(rawView, 'monopoly-table-mirror', scene)
+
+    expect(mirror).toHaveLength(1)
+    const mirrored = hostElements(mirror[0])
+    expect(mirrored.some((element) => classesOf(element).includes('monopoly-board'))).toBe(true)
+    expect(mirrored.some((element) => classesOf(element).includes('monopoly-turn'))).toBe(true)
+    expect(elementsWithClass(rawView, 'monopoly-controls', scene)).toHaveLength(1)
+  })
+})
+
+describe('the trade cash fields when the scene is present', () => {
+  const propose: MonopolyAction = {
+    name: 'propose',
+    prompt: 'Proponé',
+    options: [],
+    freeform: true,
+  }
+
+  it('leaves one pair of number inputs, the visible form ones, bound to the draft', () => {
+    const changes: MonopolyTradeDraft[] = []
+    const trade: MonopolyTradeDraft = {
+      ...tradeDraft(),
+      receiver: 'seat-1',
+      giveCash: 40,
+      wantCash: 15,
+    }
+    const options = {
+      boardScene: <span>escena</span>,
+      trade,
+      onTradeChange: (next: MonopolyTradeDraft) => changes.push(next),
+    }
+    const rawView = view({ actions: [propose] })
+    const give = elementsWithClass(rawView, 'monopoly-trade-give-cash', options)
+    const want = elementsWithClass(rawView, 'monopoly-trade-want-cash', options)
+
+    expect(give).toHaveLength(1)
+    expect(want).toHaveLength(1)
+    expect(give[0].props).toMatchObject({ type: 'number', value: 40, max: 1500 })
+    expect(want[0].props).toMatchObject({ type: 'number', value: 15, max: 1200 })
+
+    ;(give[0].props as { onChange?: (event: { target: { value: string } }) => void })?.onChange?.({
+      target: { value: '9999' },
+    })
+    expect(changes).toEqual([{ ...trade, giveCash: 1500 }])
+  })
+
+  it('leaves the inputs out while the server does not offer the trade', () => {
+    const options = { boardScene: <span>escena</span> }
+
+    expect(elementsWithClass(view({ actions: [] }), 'monopoly-trade-give-cash', options)).toHaveLength(
+      0,
+    )
+  })
+})
+
+describe('the hybrid layout hook', () => {
+  const scene = { boardScene: <span data-testid="scene">escena</span> }
+
+  it('marks every scene, the spectator included, so the layout can split board and controls', () => {
+    const player = hostElements(MonopolyPanelLayout(layoutProps(view(), scene)))
+    expect(player.some((element) => classesOf(element).includes('monopoly-panel-hybrid'))).toBe(true)
+
+    const spectator = hostElements(
+      MonopolyPanelLayout(layoutProps(view({ you: undefined }), scene)),
+    )
+    expect(spectator.some((element) => classesOf(element).includes('monopoly-panel-hybrid'))).toBe(
+      true,
+    )
+  })
+
+  it('marks no split when there is no scene to split', () => {
+    const plain = hostElements(MonopolyPanelLayout(layoutProps(view({ you: undefined }), {})))
+    expect(plain.some((element) => classesOf(element).includes('monopoly-panel-hybrid'))).toBe(false)
+  })
+})
+
+function directChildren(node: ReactNode): ReactElement[] {
+  if (Array.isArray(node)) return node.flatMap((child) => directChildren(child))
+  if (!isValidElement(node)) return []
+  if (node.type === Fragment) {
+    return directChildren((node.props as { children?: ReactNode }).children)
+  }
+  return [node]
+}
+
+describe('the monopoly 3d table, chrome in the player controls', () => {
+  const propose: MonopolyAction = { name: 'propose', prompt: 'Proponé', options: [], freeform: true }
+  const accept: MonopolyAction = {
+    name: 'confirm_card',
+    prompt: 'Aceptá la carta.',
+    options: [],
+    freeform: false,
+  }
+
+  it('keeps the scene, the turns, the clipped mirror and the controls in the scene container', () => {
+    const rawView = view()
+    const tree = MonopolyPanelLayout(
+      layoutProps(rawView, {
+        boardScene: <span data-testid="scene">escena</span>,
+        sceneRotation: { angle: 0, onRotate: () => {} },
+      }),
+    )
+    const scene = hostElements(tree).find((element) => classesOf(element).includes('monopoly-scene'))
+    const children = directChildren((scene?.props as { children?: ReactNode }).children)
+    const classes = children.map((element) => classesOf(element).join(' ') || element.type)
+
+    expect(classes).toEqual([
+      'span',
+      'monopoly-scene-turns',
+      'monopoly-table-mirror',
+      'monopoly-controls',
+    ])
+  })
+
+  it('keeps the mirror in the scene container for a spectator', () => {
+    const rawView = view({ you: undefined })
+    const tree = MonopolyPanelLayout(
+      layoutProps(rawView, {
+        boardScene: <span data-testid="scene">escena</span>,
+        sceneRotation: { angle: 0, onRotate: () => {} },
+      }),
+    )
+    const scene = hostElements(tree).find((element) => classesOf(element).includes('monopoly-scene'))
+    const children = directChildren((scene?.props as { children?: ReactNode }).children)
+    const classes = children.map((element) => classesOf(element).join(' ') || element.type)
+
+    expect(classes).toEqual([
+      'span',
+      'monopoly-scene-turns',
+      'monopoly-table-mirror',
+      'monopoly-controls monopoly-controls-spectator',
+    ])
+  })
+
+  it('shows a spectator only the history, with no tab, pane, action bar, identity chip or dialog', () => {
+    const rawView = view({
+      you: undefined,
+      rolls: [{ seq: 1, seat: 'seat-1', dice: [2, 3], doubles: false }],
+      pending: { kind: 'card', deck: 'chance', id: '13', title: 'Multa por exceso de velocidad: $15.' },
+      actions: [{ name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false }],
+    })
+    const options = { boardScene: <span data-testid="scene">escena</span> }
+    const controls = elementsWithClass(rawView, 'monopoly-controls', options)
+
+    expect(controls).toHaveLength(1)
+    const inside = hostElements(controls[0]).flatMap((element) => classesOf(element))
+    expect(inside).toContain('monopoly-rolls')
+    expect(elementsWithClass(rawView, 'monopoly-rolls', options)).toHaveLength(1)
+    for (const gone of [
+      'monopoly-tabs',
+      'monopoly-pane-tablero',
+      'monopoly-pane-cartera',
+      'monopoly-pane-mesa',
+      'monopoly-persistent',
+      'monopoly-modal',
+      'monopoly-seat-identity',
+    ]) {
+      expect([gone, elementsWithClass(rawView, gone, options).length]).toEqual([gone, 0])
+    }
+  })
+
+  it('keeps the winner line visible to a spectator once the match is finished', () => {
+    const rawView = view({ you: undefined, finished: true, winner: 'seat-1' })
+    const options = { boardScene: <span data-testid="scene">escena</span> }
+    const controls = elementsWithClass(rawView, 'monopoly-controls', options)
+    const inside = hostElements(controls[0]).flatMap((element) => classesOf(element))
+
+    expect(inside).toContain('monopoly-winner')
+    expect(elementsWithClass(rawView, 'monopoly-winner', options)).toHaveLength(1)
+  })
+
+  it('keeps the spectator mirror to the flat board, with no history, tab or button inside', () => {
+    const rawView = view({ you: undefined, rolls: [{ seq: 1, seat: 'seat-1', dice: [2, 3], doubles: false }] })
+    const options = { boardScene: <span data-testid="scene">escena</span> }
+    const mirror = elementsWithClass(rawView, 'monopoly-table-mirror', options)
+
+    expect(mirror).toHaveLength(1)
+    const inside = hostElements(mirror[0]).flatMap((element) => classesOf(element))
+    expect(inside).toContain('monopoly-board')
+    for (const gone of ['monopoly-rolls', 'monopoly-tabs', 'monopoly-tab', 'monopoly-persistent', 'monopoly-actions']) {
+      expect([gone, inside.includes(gone)]).toEqual([gone, false])
+    }
+    expect(elementsWithClass(rawView, 'monopoly-board', options)).toHaveLength(1)
+  })
+
+  it('keeps the player with a seat on the controls, with the tabs and no history', () => {
+    const rawView = view({ rolls: [{ seq: 1, seat: 'seat-1', dice: [2, 3], doubles: false }] })
+    const options = { boardScene: <span data-testid="scene">escena</span> }
+    const controls = elementsWithClass(rawView, 'monopoly-controls', options)
+    const inside = hostElements(controls[0]).flatMap((element) => classesOf(element))
+
+    expect(inside).toContain('monopoly-tabs')
+    expect(elementsWithClass(rawView, 'monopoly-rolls', options)).toHaveLength(0)
+  })
+
+  it('moves the tabs, the panes, the actions, the trade and the dialog into the visible controls', () => {
+    const rawView = view({
+      pending: { kind: 'card', deck: 'chance', id: '13', title: 'Multa por exceso de velocidad: $15.' },
+      actions: [
+        propose,
+        accept,
+        { name: 'roll', prompt: 'Tirá los dados', options: [], freeform: false },
+      ],
+    })
+    const tree = MonopolyPanelLayout(
+      layoutProps(rawView, { boardScene: <span data-testid="scene">escena</span> }),
+    )
+    const controls = hostElements(tree).find((element) =>
+      classesOf(element).includes('monopoly-controls'),
+    )
+    const inside = hostElements((controls?.props as { children?: ReactNode }).children)
+    const classes = inside.flatMap((element) => classesOf(element))
+
+    for (const wanted of [
+      'monopoly-tabs',
+      'monopoly-pane-tablero',
+      'monopoly-pane-cartera',
+      'monopoly-pane-mesa',
+      'monopoly-persistent',
+      'monopoly-trade',
+      'monopoly-modal',
+    ]) {
+      expect([wanted, classes.includes(wanted)]).toEqual([wanted, true])
+    }
+  })
+})
+
+describe('the purchase deed dialog', () => {
+  const BUY = 'Comprar'
+  const DECLINE = 'No Comprar'
+  const buy = { name: 'buy', prompt: BUY, options: [] as string[], freeform: false }
+  const decline = { name: 'decline', prompt: DECLINE, options: [] as string[], freeform: false }
+
+  function purchaseView(overrides: Partial<MonopolyView> = {}): MonopolyView {
+    return view({
+      phase: 'awaiting_decision',
+      pending: { kind: 'purchase', space: 39 },
+      actions: [buy, decline],
+      ...overrides,
+    })
+  }
+
+  function countOf(markup: string, text: string): number {
+    return markup.split(text).length - 1
+  }
+
+  it('shows the full deed of the pending street with its two purchase actions', () => {
+    const onAction = vi.fn()
+    const rawView = purchaseView()
+
+    const decks = elementsWithClass(rawView, 'monopoly-deed', { onAction })
+    expect(decks).toHaveLength(1)
+
+    const body = panelMarkup(rawView, { onAction })
+    // The kicker, the kind line, the group initials and the group note are gone;
+    // the card carries the name, the price, the ladder and the footer.
+    expect(body).not.toContain('TÍTULO DE PROPIEDAD')
+    expect(body).not.toContain('monopoly-deed-kind')
+    expect(body).not.toContain('monopoly-deed-initials')
+    expect(body).not.toContain('monopoly-deed-note')
+    expect(body).toContain('Boardwalk')
+    expect(body).toContain('$400')
+    expect(body).toContain('Con HOTEL')
+    expect(body).toContain('$2.000')
+    expect(body).toContain('Valor hipotecario')
+
+    const buyButtons = actionButtons(rawView, { onAction }).filter((b) => textOf(b) === BUY)
+    const declineButtons = actionButtons(rawView, { onAction }).filter(
+      (b) => textOf(b) === DECLINE,
+    )
+    expect(buyButtons).toHaveLength(1)
+    expect(declineButtons).toHaveLength(1)
+    ;(buyButtons[0].props as { onClick: () => void }).onClick()
+    expect(onAction).toHaveBeenLastCalledWith('buy', null)
+    ;(declineButtons[0].props as { onClick: () => void }).onClick()
+    expect(onAction).toHaveBeenLastCalledWith('decline', null)
+  })
+
+  it('is a plain section on the page, not a modal over the actions', () => {
+    const rawView = purchaseView()
+    expect(elementsWithClass(rawView, 'monopoly-modal', {})).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-deed-modal', {})).toHaveLength(0)
+    const body = panelMarkup(rawView)
+    expect(body).not.toContain('aria-modal')
+    expect(body).not.toContain('role="dialog"')
+    const [deed] = elementsWithClass(rawView, 'monopoly-deed', {})
+    expect((deed.type as string)).toBe('section')
+    expect((deed.props as { 'aria-labelledby'?: string })['aria-labelledby']).toBe(
+      'monopoly-deed-name',
+    )
+  })
+
+  it('renders the deed above the persistent actions block in document order', () => {
+    const endTurn = { name: 'end_turn', prompt: 'Terminar turno', options: [] as string[], freeform: false }
+    const body = panelMarkup(purchaseView({ actions: [buy, decline, endTurn] }))
+    const deedAt = body.indexOf('class="monopoly-deed"')
+    const persistentAt = body.indexOf('class="monopoly-persistent"')
+    expect(deedAt).toBeGreaterThan(-1)
+    expect(persistentAt).toBeGreaterThan(-1)
+    expect(deedAt).toBeLessThan(persistentAt)
+  })
+
+  it('marks buy as the primary deed action and decline as the secondary one', () => {
+    const rawView = purchaseView()
+    const buyButton = actionButtons(rawView).find((b) => textOf(b) === BUY)
+    const declineButton = actionButtons(rawView).find((b) => textOf(b) === DECLINE)
+    expect(classesOf(buyButton as ReactElement)).toContain('monopoly-deed-action-primary')
+    expect(classesOf(buyButton as ReactElement)).not.toContain('monopoly-deed-action-secondary')
+    expect(classesOf(declineButton as ReactElement)).toContain('monopoly-deed-action-secondary')
+    expect(classesOf(declineButton as ReactElement)).not.toContain('monopoly-deed-action-primary')
+  })
+
+  it('prints each purchase action once, under the card and not in the strip', () => {
+    const body = panelMarkup(purchaseView())
+    expect(countOf(body, `>${BUY}</button>`)).toBe(1)
+    expect(countOf(body, `>${DECLINE}</button>`)).toBe(1)
+  })
+
+  it('keeps the other actions in the strip while the deed is open', () => {
+    const endTurn = { name: 'end_turn', prompt: 'Terminar turno', options: [] as string[], freeform: false }
+    const rawView = purchaseView({ actions: [buy, decline, endTurn] })
+    const labels = actionButtons(rawView).map(textOf)
+    expect(labels.filter((label) => label === 'Terminar turno')).toHaveLength(1)
+    expect(labels.filter((label) => label === BUY)).toHaveLength(1)
+    expect(labels.filter((label) => label === DECLINE)).toHaveLength(1)
+  })
+
+  it('draws a railroad deed the same way', () => {
+    const rawView = purchaseView({ pending: { kind: 'purchase', space: 5 } })
+    const body = panelMarkup(rawView)
+    expect(body).toContain('Ferrocarril Reading')
+    expect(body).toContain('4 ferrocarriles')
+    expect(elementsWithClass(rawView, 'monopoly-deed', {})).toHaveLength(1)
+  })
+
+  it('renders no deed without a pending purchase', () => {
+    expect(elementsWithClass(view(), 'monopoly-deed', {})).toHaveLength(0)
+    const drawn = view({ pending: { kind: 'income_tax', space: 4 } })
+    expect(elementsWithClass(drawn, 'monopoly-deed', {})).toHaveLength(0)
+  })
+
+  it('renders no deed for a space somebody already owns', () => {
+    const rawView = purchaseView({ owners: { '39': 'seat-1' } })
+    expect(elementsWithClass(rawView, 'monopoly-deed', {})).toHaveLength(0)
+  })
+
+  it('renders no deed for a space that has no title deed', () => {
+    const rawView = purchaseView({ pending: { kind: 'purchase', space: 0 } })
+    expect(elementsWithClass(rawView, 'monopoly-deed', {})).toHaveLength(0)
+  })
+
+  it('never shows the deed to a spectator', () => {
+    const rawView = purchaseView({ you: undefined })
+    expect(elementsWithClass(rawView, 'monopoly-deed', {})).toHaveLength(0)
+    expect(panelMarkup(rawView)).not.toContain('TÍTULO DE PROPIEDAD')
+  })
+})
+
+describe('the arrival gate', () => {
+  const BUY = 'Comprar'
+  const buy = { name: 'buy', prompt: BUY, options: [] as string[], freeform: false }
+  const decline = { name: 'decline', prompt: 'No Comprar', options: [] as string[], freeform: false }
+  const CARD = {
+    kind: 'card' as const,
+    deck: 'chance',
+    id: 'chance-13',
+    title: 'Multa por exceso de velocidad: $15.',
+  }
+  const confirm = {
+    name: 'confirm_card',
+    prompt: 'Aceptá la carta.',
+    options: [] as string[],
+    freeform: false,
+  }
+
+  function purchaseView(): MonopolyView {
+    return view({
+      phase: 'awaiting_decision',
+      pending: { kind: 'purchase', space: 39 },
+      actions: [buy, decline],
+    })
+  }
+
+  function cardView(): MonopolyView {
+    return view({
+      phase: 'awaiting_decision',
+      pending: CARD,
+      last_card: { deck: CARD.deck, id: CARD.id, title: CARD.title },
+      actions: [confirm],
+    })
+  }
+
+  /** A settled table: the last card is still on the table and an auction is open. */
+  function settledView(): MonopolyView {
+    return view({
+      last_roll: [3, 4],
+      last_card: { deck: CARD.deck, id: CARD.id, title: CARD.title },
+      auction: { space: 3, high_bid: 70, high_bidder: 'seat-1', waiting_for: ['seat-0'] },
+    })
+  }
+
+  it('keeps the purchase deed off the page while the arrival is rolling', () => {
+    const rawView = purchaseView()
+
+    expect(elementsWithClass(rawView, 'monopoly-deed', { arrival: 'rolling' })).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-deed', { arrival: 'arrived' })).toHaveLength(1)
+  })
+
+  it('keeps the purchase deed off the page while the arrival is moving', () => {
+    const rawView = purchaseView()
+
+    expect(elementsWithClass(rawView, 'monopoly-deed', { arrival: 'moving' })).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-deed', { arrival: 'arrived' })).toHaveLength(1)
+  })
+
+  it('keeps the drawn card dialog off the page while the arrival is moving', () => {
+    const rawView = cardView()
+
+    expect(elementsWithClass(rawView, 'monopoly-modal-card', { arrival: 'moving' })).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-modal-card', { arrival: 'arrived' })).toHaveLength(1)
+  })
+
+  it('keeps the last-card strip and the auction block off the page while the arrival is moving', () => {
+    const rawView = settledView()
+    const moving: LayoutOptions = { boardScene: <span>escena</span>, arrival: 'moving' }
+    const arrived: LayoutOptions = { boardScene: <span>escena</span>, arrival: 'arrived' }
+
+    expect(elementsWithClass(rawView, 'monopoly-card', moving)).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-auction', { arrival: 'moving' })).toHaveLength(0)
+    expect(elementsWithClass(rawView, 'monopoly-card', arrived)).toHaveLength(1)
+    expect(elementsWithClass(rawView, 'monopoly-auction', { arrival: 'arrived' })).toHaveLength(1)
+  })
+})
+
+describe('the arrival loader', () => {
+  const LOADER_LABEL = 'Tu ficha se está moviendo'
+
+  function purchaseView(): MonopolyView {
+    return view({
+      phase: 'awaiting_decision',
+      pending: { kind: 'purchase', space: 39 },
+      actions: [
+        { name: 'buy', prompt: 'Comprar', options: [], freeform: false },
+        { name: 'decline', prompt: 'No Comprar', options: [], freeform: false },
+      ],
+    })
+  }
+
+  it('shows one status loader with its label while the figure is moving', () => {
+    const loaders = elementsWithClass(purchaseView(), 'monopoly-arrival', { arrival: 'moving' })
+
+    expect(loaders).toHaveLength(1)
+    expect((loaders[0].props as { role?: string }).role).toBe('status')
+    expect((loaders[0].props as { 'aria-label'?: string })['aria-label']).toBe(LOADER_LABEL)
+  })
+
+  it('shows no loader while the dice are still rolling', () => {
+    expect(
+      elementsWithClass(purchaseView(), 'monopoly-arrival', { arrival: 'rolling' }),
+    ).toHaveLength(0)
+  })
+
+  it('shows no loader once the figure has landed, with or without the prop', () => {
+    expect(
+      elementsWithClass(purchaseView(), 'monopoly-arrival', { arrival: 'arrived' }),
+    ).toHaveLength(0)
+    expect(elementsWithClass(purchaseView(), 'monopoly-arrival')).toHaveLength(0)
   })
 })

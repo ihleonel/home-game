@@ -7,6 +7,7 @@ import {
   GROUP_INITIALS,
   GROUP_LABELS,
   KIND_LABELS,
+  displaySpaceName,
   formatMoney,
   initialOf,
   seatIndexOf,
@@ -85,7 +86,9 @@ function spaceAriaLabel(
   mortgaged: boolean,
   level: number | null,
 ): string {
-  const parts = [space.name, KIND_LABELS[space.kind]]
+  const name = displaySpaceName(space)
+  const parts = [name]
+  if (name !== KIND_LABELS[space.kind]) parts.push(KIND_LABELS[space.kind])
   if (space.group) parts.push(GROUP_LABELS[space.group])
   if (isPurchasable(space)) parts.push(`Precio ${formatMoney(purchasePrice(space.index))}`)
   if (owner) parts.push(`Dueño ${owner}`)
@@ -228,7 +231,7 @@ export function MonopolyBoard({
           >
             {space.group && <span className="monopoly-space-band" aria-hidden="true" />}
             {level !== null && renderBuildings(level)}
-            <span className="monopoly-space-name">{space.name}</span>
+            <span className="monopoly-space-name">{displaySpaceName(space)}</span>
             {isPurchasable(space) && (
               <span className="monopoly-space-price">
                 {formatMoney(purchasePrice(space.index))}

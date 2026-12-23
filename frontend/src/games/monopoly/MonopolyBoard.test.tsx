@@ -415,7 +415,7 @@ describe('the monopoly board', () => {
     expect(elementMarkup(spaceButton(buttons, 'Avenida Mediterráneo'))).toMatch(
       /monopoly-space-price[^>]*>\$60</,
     )
-    expect(elementMarkup(spaceButton(buttons, 'GO'))).not.toContain('monopoly-space-price')
+    expect(elementMarkup(spaceButton(buttons, 'Salida'))).not.toContain('monopoly-space-price')
     expect(elementMarkup(spaceButton(buttons, 'Chance'))).not.toContain('monopoly-space-price')
   })
 
@@ -484,12 +484,17 @@ describe('the monopoly board', () => {
     expect(page.match(/monopoly-token-initial/g)).toHaveLength(1)
   })
 
-  it('keeps every corner name in the markup', () => {
-    // The corners get CSS character (S5); their names stay legible and the
-    // accessible name keeps reading them.
+  it('prints SALIDA on the departure cell and announces it accessibly', () => {
+    // The board CSS uppercases the cell label, and its accessible name says the same Spanish name.
     const page = markup(view())
+    const start = buttonElements(view()).find(
+      (button) => (button.props as { 'data-kind'?: string })['data-kind'] === 'go',
+    )
 
-    expect(page).toContain('>GO<')
+    expect(page).toContain('>Salida<')
+    expect(page).not.toContain('>GO<')
+    expect(start).toBeDefined()
+    if (start !== undefined) expect(labelOf(start)).toBe('Salida')
     expect(page).toContain('Cárcel / Solo visitando')
     expect(page).toContain('Free Parking')
     expect(page).toContain('Go to Jail')
@@ -508,18 +513,48 @@ describe('the monopoly board', () => {
     expect(markup(view({ decks: null }))).not.toContain('monopoly-pile')
   })
 
-  it('keeps only the printed middle for the accessible mirror (X8)', () => {
+  it('names the departure space Salida in the tapped-space detail, never GO', () => {
+    // The selected-space card is the same printed name the cell shows (S8 detail layer).
+    const page = markup(view(), 0, 'print')
+
+    expect(page).toMatch(/monopoly-detail-name[^>]*>Salida</)
+    expect(page).not.toContain('<p class="monopoly-detail-kind">Salida</p>')
+    expect(page).not.toContain('>GO<')
+  })
+
+  it('keeps the printed middle and the console content in the accessible mirror', () => {
     // The rendered board paints the name and the counts on its own surface, and a
     // canvas is invisible to a screen reader: the mirror is the one place those
-    // facts stay readable, so it carries the band. The status lines are not
-    // repeated there -- the strip already announces them.
+    // facts stay readable, so it carries the band. Since the strip was removed
+    // (monopoly-full-3d, S2/S3) it also carries the status lines and the detail.
     const page = markup(view({ decks: { chance: 12, community_chest: 8 } }), 1, 'print')
     expect(page).toContain('monopoly-centre-print')
     expect(page).toMatch(/monopoly-brand-name[^>]*>Monopoly</)
     expect(page).toContain('monopoly-pile-count">12<')
     expect(page).toContain('monopoly-pile-count">8<')
-    expect(page).not.toContain('monopoly-turn')
-    expect(page).not.toContain('monopoly-detail')
+    expect(page).toContain('monopoly-turn')
+    expect(page).toContain('monopoly-detail')
+  })
+
+  it('announces the turn, the throw, the drawn card, the auction and the tapped space in the mirror', () => {
+    // The strip under the rendered board is gone, so the accessible mirror is the
+    // only place a screen reader can hear these facts (S3 of monopoly-full-3d).
+    const page = markup(
+      view({
+        last_roll: [3, 5],
+        last_card: { deck: 'chance', id: 'ch-1', title: 'Avanza a GO' },
+        auction: { space: 3, high_bid: 70, high_bidder: 'seat-1', waiting_for: ['seat-0'] },
+      }),
+      1,
+      'print',
+    )
+
+    expect(page).toContain('Turno de Ana')
+    expect(page).toContain('Última tirada: 3 y 5')
+    expect(page).toContain('Suerte: Avanza a GO')
+    expect(page).toContain('Subasta de Avenida Báltica')
+    expect(page).toContain('monopoly-detail-name')
+    expect(page).toContain('Avenida Mediterráneo')
   })
 
   it('reports a tap with the space index and never calls an action', () => {

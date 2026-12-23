@@ -22,13 +22,35 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { Object3D } from 'three'
 import type { Group } from 'three'
-import { BOARD } from '../board'
+import { RoundedBox } from '@react-three/drei'
+import { BOARD, spaceAt } from '../board'
+import {
+  HOTEL_BODY_DEPTH,
+  HOTEL_BODY_HEIGHT,
+  HOTEL_BODY_WIDTH,
+  HOTEL_ROOF_OVERHANG,
+  HOTEL_ROOF_RISE,
+  HOUSE_BODY_DEPTH,
+  HOUSE_BODY_WIDTH,
+  HOUSE_ROOF_OVERHANG,
+  GABLED_ROOF_PANEL_THICKNESS,
+  buildingBandPlacement,
+  gabledRoofPanels,
+  buildingColour,
+  hotelBandPlacement,
+} from '../scenery'
+import { BOARD_TOP, SLAB_THICKNESS } from './consolePlace'
+
+/** How thick one printed tile stands above the slab, and the face pieces stand on. */
+const CELL_RISE = 0.045
+const CELL_TOP = BOARD_TOP + CELL_RISE
 import { GRID_SIZE, spaceSide } from '../grid'
 import type { MatchState } from '../../registry'
-import type { MonopolyDecks, MonopolyPlayer, MonopolyView } from '../view'
+import type { MonopolyPlayer, MonopolyView } from '../view'
 import {
   BOARD_CENTER,
-  cameraFor,
+  CAMERA_SEAT,
+  isoCamera,
   cellCenter,
   centrePrintRotation,
   dragTurnRadians,
@@ -43,34 +65,15 @@ import { usePrefersReducedMotion } from './useReducedMotion'
 import { walkPlan, walkPose } from './walk'
 import type { WalkPlan } from './walk'
 import { Figure3D } from './Figure3D'
+import { Trail3D, type TrailRun } from './Trail3D'
 import { ownedCells, ownerSignature } from './owners'
 import { seatedTokens } from './tokens'
 import {
   CELL_TEXTURE_SIZE,
   CENTRE_FACE,
-  PILE_FACE,
   centreTexture,
-  deckPilePrint,
-  deckPileTexture,
   spaceTexture,
 } from './textures'
-
-/** How thick the board is, which is what makes it read as an object. */
-const SLAB_THICKNESS = 0.12
-
-/**
- * How far the cells float above the slab's top face.
- *
- * They used to sit exactly on it (``SLAB_THICKNESS / 2``), which made the cell
- * planes and the slab's top two coplanar surfaces: the depth test could not
- * decide between them, and the printed surface came out striped and shimmering
- * while the table turned. Two millimetres -- in a board where a cell is one
- * unit -- is invisible and far more than the depth buffer needs.
- */
-const BOARD_LIFT = 0.002
-
-/** The face the printed board is glued to: the slab's top, plus that gap. */
-const BOARD_TOP = SLAB_THICKNESS / 2 + BOARD_LIFT
 
 /** Side of one cell's plane: the gap shows the slab's ink, as in the 2D board. */
 const CELL_PLANE = 0.97
@@ -78,9 +81,16 @@ const CELL_PLANE = 0.97
 /** How many table widths the wooden table covers. */
 const TABLE_SIZE = GRID_SIZE * 40
 
-/** The height of a house and of a hotel, in cells, so they read from a seat. */
-const HOUSE_SIZE = { width: 0.17, height: 0.13, depth: 0.17 } as const
-const HOTEL_SIZE = { width: 0.3, height: 0.17, depth: 0.22 } as const
+/** A house's full height, including its gabled roof. */
+const HOUSE_SIZE = { width: HOUSE_BODY_WIDTH, height: 0.18, depth: HOUSE_BODY_DEPTH } as const
+/** A house's box body; its gabled roof makes up the rest of HOUSE_SIZE.height. */
+const HOUSE_BODY_HEIGHT = 0.11
+/** A hotel's box body; its roof rises above it. */
+const HOTEL_SIZE = {
+  width: HOTEL_BODY_WIDTH,
+  height: HOTEL_BODY_HEIGHT,
+  depth: HOTEL_BODY_DEPTH,
+} as const
 
 /**
  * How fast the table settles into its new angle (W4).
@@ -90,6 +100,7 @@ const HOTEL_SIZE = { width: 0.3, height: 0.17, depth: 0.22 } as const
  * *which way* it turned. It is an exponential approach, so it never overshoots and
  * never needs a timeline.
  */
+/** How fast the board settles into its turn, in e-folds per second. */
 const TURN_DAMPING = 10
 
 /**
@@ -156,7 +167,6 @@ function FollowTurn({
   lastAngleRef,
   match,
   onTurnBy,
-  reduced,
   syncingRef,
   visualAngleRef,
 }: {
@@ -166,7 +176,6 @@ function FollowTurn({
   lastAngleRef: RefObject<number>
   match: MatchState<MonopolyView>
   onTurnBy?: (radians: number) => void
-  reduced: boolean
   syncingRef: RefObject<boolean>
   visualAngleRef: RefObject<number>
 }) {
@@ -186,16 +195,18 @@ function FollowTurn({
     const player = latest.current.view.players.find((candidate) => candidate.seat === turn)
     if (player === undefined) return
     followPointRef.current = cellCenter(player.position)
-    autoRef.current = !reduced
+    // A turn starting brings that player's piece towards the camera, which is the
+    // whole point of the automatic turn now that the camera itself stays put.
+    autoRef.current = true
     invalidate()
-  }, [turn, reduced, invalidate, followPointRef, autoRef])
+  }, [turn, invalidate, followPointRef, autoRef])
 
   // A throw makes the table follow the piece while it walks; the walk publishes
   // where the piece is (``Tokens``).
   useEffect(() => {
-    autoRef.current = !reduced
+    autoRef.current = true
     invalidate()
-  }, [roll, reduced, invalidate, autoRef])
+  }, [roll, invalidate, autoRef])
 
   // The committed angle moving is the player asking for a turn of their own.
   useEffect(() => {
@@ -243,7 +254,6 @@ function TurningBoard({
   dragging,
   followPointRef,
   onSettle,
-  seat,
   visualAngleRef,
   children,
 }: {
@@ -254,7 +264,6 @@ function TurningBoard({
   dragging: boolean
   followPointRef: RefObject<Point3 | null>
   onSettle: (angle: number) => void
-  seat: number
   visualAngleRef: RefObject<number>
   children: ReactNode
 }) {
@@ -276,7 +285,7 @@ function TurningBoard({
       desired = (dragBaseRef.current ?? angle) + dragOffset.current
     } else if (autoRef.current && followPointRef.current !== null) {
       // The short way round, from where the eye already is.
-      desired = nearestTurn(turnToFace(seat, followPointRef.current), node.rotation.y)
+      desired = nearestTurn(turnToFace(CAMERA_SEAT, followPointRef.current), node.rotation.y)
     }
     const remaining = desired - node.rotation.y
     if (!dragging && Math.abs(remaining) < 0.002) {
@@ -407,26 +416,30 @@ function useDragToTurn({
  * thing the project's React rules forbid, and an aim that lives in an effect
  * cannot be asserted; the aim is a test instead.
  *
- * The camera object is keyed by seat and zoom, so a zoom step builds a fresh one
- * and its projection matrix is right by construction instead of by remembering
- * to update it.
+ * The camera object is keyed by the frame's aspect, so a resize builds a fresh
+ * one and its projection matrix is right by construction instead of by
+ * remembering to update it.
  */
-function SeatCamera({ seat }: { seat: number }) {
-  // The frame's own shape decides the field of view (W6): a square phone frame
-  // needs a wider one or the seat's corner falls off the bottom.
+function SeatCamera({ children }: { children?: ReactNode }) {
   const size = useThree((state) => state.size)
-  const aspect = size.height === 0 ? 4 / 3 : size.width / size.height
-  const placed = cameraFor(seat, aspect)
+  const aspect = size.height === 0 ? 9 / 16 : size.width / size.height
+  const placed = isoCamera(aspect)
+
+  // The eye never pans: it stands over the board's middle and looks straight at
+  // it. Sliding it to a piece pushed corners of this board out of the frame. What
+  // moves is the board itself, turned on the table by ``FollowTurn`` or by hand.
   return (
     <PerspectiveCamera
       far={200}
       fov={placed.fov}
-      key={`seat:${seat}:${Math.round(aspect * 100)}`}
+      key={`iso:${Math.round(aspect * 100)}`}
       makeDefault
       near={0.1}
       position={[placed.position.x, placed.position.y, placed.position.z]}
       rotation={[placed.rotation.x, placed.rotation.y, 0, placed.rotation.order]}
-    />
+    >
+      {children}
+    </PerspectiveCamera>
   )
 }
 
@@ -485,7 +498,7 @@ function Table() {
       {/* Unlit and white, the same white as the background: a lit plane at a
           grazing angle turns grey towards its horizon, and that band is what the
           first attempt at a white surface actually drew. */}
-      <meshBasicMaterial color="#ffffff" />
+      <meshBasicMaterial color="#ddd2bd" />
     </mesh>
   )
 }
@@ -500,20 +513,26 @@ function Table() {
  */
 function BoardSlab() {
   return (
-    <mesh castShadow position={[BOARD_CENTER.x, 0, BOARD_CENTER.z]} receiveShadow>
-      <boxGeometry args={[GRID_SIZE + 0.16, SLAB_THICKNESS, GRID_SIZE + 0.16]} />
+    <RoundedBox
+      args={[GRID_SIZE + 0.16, SLAB_THICKNESS, GRID_SIZE + 0.16]}
+      castShadow
+      position={[BOARD_CENTER.x, 0, BOARD_CENTER.z]}
+      radius={0.05}
+      receiveShadow
+      smoothness={4}
+    >
       {/* The cells float ``BOARD_LIFT`` above this face (X4), and the polygon
           offset pushes the slab back by a depth-buffer step as well: a context
           whose depth buffer is only 16 bits -- WebGL's floor -- resolves 2 mm
           worse than that at this distance, and the cells must still win. */}
       <meshStandardMaterial
-        color="#9cb49c"
+        color="#7fae8b"
         polygonOffset
         polygonOffsetFactor={1}
         polygonOffsetUnits={1}
         roughness={0.88}
       />
-    </mesh>
+    </RoundedBox>
   )
 }
 
@@ -571,25 +590,38 @@ function Cells({
       {BOARD.map((space) => {
         const centre = cellCenter(space.index)
         return (
-          <mesh
-            key={space.index}
-            onClick={(event: ThreeEvent<MouseEvent>) => {
-              event.stopPropagation()
-              onSelect(space.index)
-            }}
-            position={[centre.x, BOARD_TOP, centre.z]}
-            receiveShadow
-            rotation={[-Math.PI / 2, 0, 0]}
-          >
-            <planeGeometry args={[CELL_PLANE, CELL_PLANE]} />
-            <meshStandardMaterial
-              map={faces.get(space.index)}
-              roughness={0.86}
-              // A tapped cell is the one the detail layer is showing, so it is
-              // the one that may look pressed.
-              emissive={space.index === selected ? '#3a2f14' : '#000000'}
-            />
-          </mesh>
+          <group key={space.index}>
+            <mesh receiveShadow position={[centre.x, BOARD_TOP + CELL_RISE / 2, centre.z]}>
+              <boxGeometry args={[CELL_PLANE + 0.015, CELL_RISE, CELL_PLANE + 0.015]} />
+              <meshStandardMaterial color="#fff6e2" roughness={0.9} />
+            </mesh>
+            <mesh
+              onClick={(event: ThreeEvent<MouseEvent>) => {
+                event.stopPropagation()
+                onSelect(space.index)
+              }}
+              position={[centre.x, CELL_TOP, centre.z]}
+              receiveShadow
+              rotation={[-Math.PI / 2, 0, 0]}
+            >
+              <planeGeometry args={[CELL_PLANE, CELL_PLANE]} />
+              {/* The box below tops out at exactly CELL_TOP, so the printed plane
+                  is coplanar with it and the two fight for the depth buffer:
+                  cream triangles eat into the band and the icon on some cells.
+                  The polygon offset pushes the printed face forward in depth,
+                  the same trick the slab already uses against the cells. */}
+              <meshStandardMaterial
+                map={faces.get(space.index)}
+                polygonOffset
+                polygonOffsetFactor={-2}
+                polygonOffsetUnits={-2}
+                roughness={0.86}
+                // A tapped cell is the one the detail layer is showing, so it is
+                // the one that may look pressed.
+                emissive={space.index === selected ? '#3a2f14' : '#000000'}
+              />
+            </mesh>
+          </group>
         )
       })}
     </group>
@@ -601,7 +633,7 @@ function SelectedFrame({ index }: { index: number }) {
   const centre = cellCenter(index)
   const bar = CELL_PLANE / 2 + 0.015
   const thickness = 0.045
-  const height = BOARD_TOP + 0.004
+  const height = CELL_TOP + 0.004
   const bars: readonly [number, number, number, number][] = [
     [centre.x, centre.z - bar, CELL_PLANE + thickness * 2, thickness],
     [centre.x, centre.z + bar, CELL_PLANE + thickness * 2, thickness],
@@ -657,7 +689,7 @@ function placeToken(
 ): void {
   if (node === null || node === undefined) return
   const spot = tokenSpot(players, seat)
-  if (spot !== null) node.position.set(spot.x, BOARD_TOP, spot.z)
+  if (spot !== null) node.position.set(spot.x, CELL_TOP, spot.z)
 }
 
 /**
@@ -687,10 +719,13 @@ function placeToken(
 function Tokens({
   match,
   followPointRef,
+  ownPointRef,
 }: {
   match: MatchState<MonopolyView>
   /** Where the table should be facing while a piece walks (X11). */
   followPointRef: RefObject<Point3 | null>
+  /** Where the viewer's own piece stands, updated on every walked step. */
+  ownPointRef: RefObject<Point3 | null>
 }) {
   const seated = seatedTokens(match)
   const reduced = usePrefersReducedMotion()
@@ -698,6 +733,8 @@ function Tokens({
   const groups = useRef(new Map<string, Group>())
   const previous = useRef<Map<string, number> | null>(null)
   const walks = useRef(new Map<string, Walk>())
+  /** Outlives the walk so the ribbon can fade after the piece has landed. */
+  const trails = useRef(new Map<string, TrailRun>())
   /** The cell each walking piece is heading to, where an interrupted walk restarts. */
   const heading = useRef(new Map<string, number>())
 
@@ -714,7 +751,11 @@ function Tokens({
     )
     const before = previous.current
     previous.current = next
-    if (before === null) return
+    if (before === null) {
+      const own = match.view.you === undefined ? undefined : next.get(match.view.you)
+      ownPointRef.current = own === undefined ? null : cellCenter(own)
+      return
+    }
     const startedAt = performance.now() + DICE_TOTAL_MS
     for (const [seat, position] of next) {
       const from = before.get(seat)
@@ -728,23 +769,26 @@ function Tokens({
       if (plan === null) {
         walks.current.delete(seat)
         heading.current.delete(seat)
+        if (seat === match.view.you) ownPointRef.current = cellCenter(position)
         placeToken(node, match.view.players, seat)
         continue
       }
       walks.current.set(seat, { plan, start, startedAt })
+      // Jail, a card, a push back are jumps and leave no ribbon.
+      if (plan.kind === 'walk') trails.current.set(seat, { plan, start, startedAt })
       heading.current.set(seat, start)
       // Wait on the cell it came from, in the same commit that put it on the
       // destination: one frame at the destination would read as a jump.
       if (node !== undefined) {
         const centre = cellCenter(start)
-        node.position.set(centre.x, BOARD_TOP, centre.z)
+        node.position.set(centre.x, CELL_TOP, centre.z)
       }
     }
     if (walks.current.size > 0) invalidate()
-  }, [match, reduced, invalidate])
+  }, [match, reduced, invalidate, ownPointRef])
 
   useFrame(() => {
-    if (walks.current.size === 0) return
+    if (walks.current.size === 0 && trails.current.size === 0) return
     const now = performance.now()
     for (const [seat, walk] of walks.current) {
       const pose = walkPose(walk.plan, walk.start, now - walk.startedAt)
@@ -754,12 +798,15 @@ function Tokens({
         const target = cellCenter(pose.to)
         node.position.set(
           origin.x + (target.x - origin.x) * pose.t,
-          BOARD_TOP + pose.lift,
+          CELL_TOP + pose.lift,
           origin.z + (target.z - origin.z) * pose.t,
         )
         // The table follows the piece itself, not the cell it is heading to: the
         // aim moves with the walk instead of stepping at every cell.
         followPointRef.current = { x: node.position.x, y: 0, z: node.position.z }
+        if (seat === match.view.you) {
+          ownPointRef.current = { x: node.position.x, y: 0, z: node.position.z }
+        }
       }
       heading.current.set(seat, pose.to)
       if (pose.done) {
@@ -769,17 +816,18 @@ function Tokens({
         followPointRef.current = cellCenter(pose.to)
       }
     }
-    if (walks.current.size > 0) invalidate()
+    if (walks.current.size > 0 || trails.current.size > 0) invalidate()
   })
 
   return (
     <group>
+      <Trail3D baseY={CELL_TOP} seats={seated} trails={trails} />
       {seated.map(({ seat, figure, tone }) => {
         const spot = tokenSpot(match.view.players, seat)
         return (
           <group
             key={seat}
-            position={[spot?.x ?? 0, BOARD_TOP, spot?.z ?? 0]}
+            position={[spot?.x ?? 0, CELL_TOP, spot?.z ?? 0]}
             ref={(node: Group | null) => {
               if (node === null) groups.current.delete(seat)
               else groups.current.set(seat, node)
@@ -807,92 +855,89 @@ function Buildings({ view }: { view: MonopolyView }) {
         const index = Number(key)
         const centre = cellCenter(index)
         const side = spaceSide(index)
-        const along = side === 'top' || side === 'bottom' ? 'x' : 'z'
-        const inward = side === 'top' ? 0.34 : side === 'bottom' ? -0.34 : 0
-        const inwardZ = side === 'left' ? 0.34 : side === 'right' ? -0.34 : 0
         const isHotel = level >= 5
-        const count = isHotel ? 1 : level
-        return Array.from({ length: count }, (_, position) => {
-          const spread = count === 1 ? 0 : (position - (count - 1) / 2) * 0.2
-          const x = centre.x + (along === 'x' ? spread : inward)
-          const z = centre.z + (along === 'x' ? inwardZ : inward + spread)
-          const size = isHotel ? HOTEL_SIZE : HOUSE_SIZE
-          return (
-            <mesh castShadow key={`${key}:${position}`} position={[x, BOARD_TOP + size.height / 2, z]}>
-              <boxGeometry args={[size.width, size.height, size.depth]} />
-              <meshStandardMaterial
-                color={isHotel ? '#c8102e' : '#1f9d55'}
-                roughness={0.55}
-                metalness={0.05}
-              />
+        const colour = buildingColour(spaceAt(index).group, isHotel)
+        if (!isHotel) {
+          return buildingBandPlacement(side, level).map((spot, position) => (
+            <group
+              key={`${key}:${position}`}
+              position={[centre.x + spot.x, CELL_TOP, centre.z + spot.z]}
+              rotation={[0, spot.rotateY, 0]}
+            >
+              <mesh castShadow position={[0, HOUSE_BODY_HEIGHT / 2, 0]}>
+                <boxGeometry args={[HOUSE_SIZE.width, HOUSE_BODY_HEIGHT, HOUSE_SIZE.depth]} />
+                <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
+              </mesh>
+              {gabledRoofPanels(
+                HOUSE_SIZE.width,
+                HOUSE_SIZE.depth,
+                HOUSE_BODY_HEIGHT,
+                HOUSE_ROOF_OVERHANG,
+                HOUSE_SIZE.height - HOUSE_BODY_HEIGHT,
+              ).map((panel, roofSide) => (
+                <mesh
+                  key={roofSide}
+                  castShadow
+                  position={[0, panel.y, panel.z]}
+                  rotation={[panel.rotationX, 0, 0]}
+                >
+                  <boxGeometry
+                    args={[panel.length, GABLED_ROOF_PANEL_THICKNESS, panel.slopeLength]}
+                  />
+                  <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
+                </mesh>
+              ))}
+            </group>
+          ))
+        }
+        const spot = hotelBandPlacement(side)
+        return (
+          <group
+            key={key}
+            position={[centre.x + spot.x, CELL_TOP, centre.z + spot.z]}
+            rotation={[0, spot.rotateY, 0]}
+          >
+            <mesh castShadow position={[0, HOTEL_SIZE.height / 2, 0]}>
+              <boxGeometry args={[HOTEL_SIZE.width, HOTEL_SIZE.height, HOTEL_SIZE.depth]} />
+              <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
             </mesh>
-          )
-        })
+            {gabledRoofPanels(
+              HOTEL_BODY_WIDTH,
+              HOTEL_BODY_DEPTH,
+              HOTEL_SIZE.height,
+              HOTEL_ROOF_OVERHANG,
+              HOTEL_ROOF_RISE,
+            ).map((panel, roofSide) => (
+              <mesh
+                key={roofSide}
+                castShadow
+                position={[0, panel.y, panel.z]}
+                rotation={[panel.rotationX, 0, 0]}
+              >
+                <boxGeometry
+                  args={[panel.length, GABLED_ROOF_PANEL_THICKNESS, panel.slopeLength]}
+                />
+                <meshStandardMaterial color={colour} roughness={0.55} metalness={0.05} />
+              </mesh>
+            ))}
+          </group>
+        )
       })}
     </group>
   )
 }
 
-/** One pile of cards: a stack with a visible edge, as on the reference table. */
-/** How far from the middle of the board each pile stands, in cells (X8). */
-const PILE_OFFSET = 2.45
-
 /**
- * One pile of cards, face up on the board (X8).
- *
- * A box with a printed wrapper on top: the deck's name and how many cards are
- * left, which is what the HTML card used to say from the middle of the frame.
- * The face is repainted only when that count changes, and the texture it replaces
- * is disposed with it -- a deck is drawn from a handful of times per match, and
- * leaking a texture each time would be the one way this pile costs anything.
- */
-function DeckPile({
-  deck,
-  colour,
-  count,
-  offsetX,
-}: {
-  deck: string
-  colour: string
-  count: number | null
-  offsetX: number
-}) {
-  const face = useMemo(
-    () => toTexture(deckPileTexture(deckPilePrint(deck, count)), 8),
-    [deck, count],
-  )
-  useEffect(() => () => face.dispose(), [face])
-  return (
-    <group position={[offsetX, 0, 0]}>
-      <mesh castShadow position={[0, 0.035, 0]}>
-        <boxGeometry args={[PILE_FACE.width + 0.04, 0.07, PILE_FACE.depth + 0.04]} />
-        <meshStandardMaterial color={colour} roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.071, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[PILE_FACE.width, PILE_FACE.depth]} />
-        <meshStandardMaterial map={face} roughness={0.86} />
-      </mesh>
-    </group>
-  )
-}
-
-/**
- * The printed middle of the board (X8): the game's name and the two piles.
+ * The printed middle of the board (X8): the game's name.
  *
  * The group is turned towards the seat (``centrePrintRotation``), so the print is
  * upright when the table rests at its own angle; from there it turns with the
- * board, because it is printed on it. The piles stand left and right of the name
- * rather than one behind the other, which is what keeps the arrangement reading
- * the same after a quarter turn.
+ * board, because it is printed on it.
  */
 function BoardCentre({
-  seat,
-  decks,
   turn,
   roll,
 }: {
-  seat: number
-  decks: MonopolyDecks | null
   turn: string | null
   roll: readonly number[] | null
 }) {
@@ -901,19 +946,12 @@ function BoardCentre({
   return (
     <group
       position={[BOARD_CENTER.x, BOARD_TOP, BOARD_CENTER.z]}
-      rotation={[0, centrePrintRotation(seat), 0]}
+      rotation={[0, centrePrintRotation(CAMERA_SEAT), 0]}
     >
       <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[CENTRE_FACE.width, CENTRE_FACE.depth]} />
         <meshStandardMaterial map={print} roughness={0.86} transparent />
       </mesh>
-      <DeckPile colour="#e39a2a" count={decks?.chance ?? null} deck="chance" offsetX={-PILE_OFFSET} />
-      <DeckPile
-        colour="#3d7fb5"
-        count={decks?.community_chest ?? null}
-        deck="community_chest"
-        offsetX={PILE_OFFSET}
-      />
       {/* X9: the throw lands on the printed middle, in front of the name from
           the seat's own side, and turns with the board because it is on it. */}
       <Dice3D roll={roll} turn={turn} />
@@ -924,21 +962,19 @@ function BoardCentre({
 /**
  * The 3D table for one seat.
  *
- * ``seat`` decides the corner the camera stands at; ``selected`` and ``onSelect``
+ * ``seat`` orients the automatic turn towards the player's piece -- the camera
+ * frame itself is fixed and isometric -- and ``selected`` and ``onSelect``
  * are the same selection the panel already owns, so tapping a cell here and
  * focusing one in the accessible mirror (S6) are one act.
  */
 export function MonopolyTable3D({
   match,
-  seat,
   selected,
   onSelect,
   angle = 0,
   onTurnBy,
-  active = true,
 }: {
   match: MatchState<MonopolyView>
-  seat: number
   selected: number | null
   onSelect: (index: number) => void
   /**
@@ -946,8 +982,8 @@ export function MonopolyTable3D({
    *
    * Not a count of quarters any more: a drag leaves the table at whatever angle
    * the hand stopped, so the angle travels as a real number and the keyboard's
-   * two buttons move it a quarter at a time. The camera stands at the seat's
-   * corner and does not move: what turns is the board on the table, the way a
+   * two buttons move it a quarter at a time. The camera is the fixed isometric
+   * frame and does not move: what turns is the board on the table, the way a
    * player turns a real board with their hands. The table, the overlays and the
    * accessible mirror are outside the turned group, so only the printed surface
    * and what stands on it move.
@@ -955,21 +991,12 @@ export function MonopolyTable3D({
   angle?: number
   /** Adds the radians a drag turned the table by, committed on release (X7). */
   onTurnBy?: (radians: number) => void
-  /**
-   * Whether the board tab is the one on screen (S11).
-   *
-   * The three views live in the DOM at once, so an inactive tab would otherwise
-   * keep a renderer alive behind a ``hidden`` panel. ``never`` stops the loop
-   * without tearing the scene down, so coming back does not rebuild forty
-   * textures.
-   */
-  active?: boolean
 }) {
-  const reduced = usePrefersReducedMotion()
   // The automatic turn (X11): what the board faces on its own, whether it is still
   // following, and where the eye is right now. Refs and not state: they change per
   // frame, and React has nothing to say about a camera's angle.
   const followPointRef = useRef<Point3 | null>(null)
+  const ownPointRef = useRef<Point3 | null>(null)
   const autoRef = useRef(true)
   const visualAngleRef = useRef(0)
   const syncingRef = useRef(false)
@@ -995,7 +1022,7 @@ export function MonopolyTable3D({
   }
 
   return (
-    <div className="monopoly-table3d" {...turning.handlers}>
+    <div aria-hidden="true" className="monopoly-table3d" {...turning.handlers}>
       {/*
         S11 said the board does not animate, and the table used to render on
         demand: a click or a texture arriving invalidated a frame and nothing else
@@ -1007,14 +1034,14 @@ export function MonopolyTable3D({
       */}
       <Canvas
         dpr={[1, 2]}
-        frameloop={active ? 'demand' : 'never'}
+        frameloop="demand"
         gl={{ antialias: true }}
         shadows
       >
         {/* The reference photograph is a board on a pale surface: the wood is
             gone, and the background is white so the board is the object. */}
         <color args={['#ffffff']} attach="background" />
-        <SeatCamera seat={seat} />
+        <SeatCamera />
         <FollowTurn
           angle={angle}
           autoRef={autoRef}
@@ -1022,7 +1049,6 @@ export function MonopolyTable3D({
           lastAngleRef={lastAngleRef}
           match={match}
           onTurnBy={onTurnBy}
-          reduced={reduced}
           syncingRef={syncingRef}
           visualAngleRef={visualAngleRef}
         />
@@ -1046,20 +1072,14 @@ export function MonopolyTable3D({
           dragging={turning.dragging}
           followPointRef={followPointRef}
           onSettle={settle}
-          seat={seat}
           visualAngleRef={visualAngleRef}
         >
           <BoardSlab />
             <Cells match={match} onSelect={select} selected={selected} />
           <Buildings view={match.view} />
-          <Tokens followPointRef={followPointRef} match={match} />
+          <Tokens followPointRef={followPointRef} match={match} ownPointRef={ownPointRef} />
           {selected !== null && <SelectedFrame index={selected} />}
-          <BoardCentre
-            decks={match.view.decks}
-            roll={match.view.last_roll}
-            seat={seat}
-            turn={match.view.turn}
-          />
+          <BoardCentre roll={match.view.last_roll} turn={match.view.turn} />
         </TurningBoard>
 
       </Canvas>

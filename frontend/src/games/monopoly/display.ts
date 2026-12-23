@@ -13,7 +13,7 @@
 
 import type { MatchState } from '../registry'
 import type { MatchSeatRosterEntry } from '../matchRoster'
-import type { ColorGroup, SpaceKind } from './board'
+import type { ColorGroup, Space, SpaceKind } from './board'
 import type { MonopolyView } from './view'
 
 /**
@@ -32,6 +32,18 @@ export const KIND_LABELS: Record<SpaceKind, string> = {
   jail: 'Cárcel',
   free_parking: 'Parada libre',
   go_to_jail: 'Ir a la cárcel',
+}
+
+/**
+ * The name a person reads for a space.
+ *
+ * The departure space is the one place the printed name is a kind label: the
+ * board's internal name stays ``GO`` and only the displayed text says ``Salida``.
+ * Every other space shows its own name. Callers that also print the kind use
+ * this to decide whether the kind line would repeat the name.
+ */
+export function displaySpaceName(space: Space): string {
+  return space.kind === 'go' ? KIND_LABELS.go : space.name
 }
 
 /** The colour groups in Spanish, as the printed board spells them. */

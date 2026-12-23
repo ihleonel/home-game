@@ -14,22 +14,40 @@
   --monopoly-surface: #fbf6ea;
   --monopoly-paper: #fdfbf4;
   --monopoly-band-empty: #efe7d6;
-  /* S10 of ``monopoly-view-switcher.md``: the fun palette. The chrome is a sunny
-     cream, everything the player acts on wears the brand red and money wears the
-     dollar green, so the match screen reads as the game's box instead of as a
-     plain form. ``--monopoly-chrome`` and ``--monopoly-card`` are deliberately
+  /* S10 of ``monopoly-view-switcher.md``: the fun palette. The chrome is a
+     neutral cream (it was a sunny butter until the view strip stopped wearing
+     colour), everything the player acts on wears the brand red and money wears
+     the dollar green, so the match screen reads as the game's box instead of as
+     a plain form. ``--monopoly-chrome`` and ``--monopoly-card`` are deliberately
      new tokens: reusing ``--monopoly-surface`` / ``--monopoly-paper`` would have
      repainted the board's cells and its centre as well, and this increment does
      not touch the board's own skin. Every text/background pair these tokens
      create is measured against WCAG AA in the increment's evidence (S11): 35
      pairs, and the worst is 5.39:1. */
-  --monopoly-chrome: #ffeec4;
+  --monopoly-chrome: #f8f5ec;
+  /* The view strip is navigation, not a call to action, so it wears the ink
+     scale and no brand hue: the brand red stays on the panel frame and on the
+     primary buttons, which is what makes it read as action at all. Measured
+     against ``--monopoly-chrome`` and ``--monopoly-card``: idle label 5.14:1 /
+     5.50:1, open label 14.71:1 / 15.77:1, idle label over its hover wash
+     4.91:1 (WCAG AA). */
+  --monopoly-nav-line: var(--monopoly-card-line);
+  --monopoly-nav-ink-idle: #6a6579;
+  --monopoly-nav-ink-on: #22202b;
+  --monopoly-nav-hover: #f4f0e4;
+  /* The waiting count is information, not a call to action, so its pill is a
+     wash of the nav hairline instead of the brand. Measured: 9.30:1 for the
+     idle pill, 15.77:1 for the open one (WCAG AA). */
+  --monopoly-nav-badge-bg: #eae5d8;
+  --monopoly-nav-badge-ink: #3a3646;
   --monopoly-card: #fffdf7;
-  --monopoly-card-line: #e8c886;
+  /* The rule every block in the panel carries. It was butter (``#e8c886``) while
+     the chrome was butter too; with the chrome neutral it is the app's hairline,
+     which is the same value the view strip draws under its tabs. */
+  --monopoly-card-line: #ded8c9;
   --monopoly-brand: #c8102e;
   --monopoly-brand-ink: #fffdf6;
   --monopoly-brand-soft: #fbdde2;
-  --monopoly-fun-yellow: #ffd21f;
   --monopoly-money: #0f7038;
   /* The colour of money leaving a seat. Deliberately not ``--monopoly-brand``:
      the brand red marks what the player can act on, and a rent paid is not an
@@ -68,6 +86,31 @@
   background: var(--monopoly-chrome);
 }
 
+/* With the rendered scene the canvas is the only visible view (S1, S2 of
+   monopoly-full-3d): the panel frame goes away and the canvas takes the box. */
+.monopoly-panel-scene {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  margin: 0;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+.monopoly-panel-scene .monopoly-scene {
+  height: 100%;
+  gap: 0;
+}
+
+.monopoly-panel-scene .monopoly-table3d {
+  aspect-ratio: auto;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+
 /* The viewer's own colour, pinned so no view change takes it away.
 
    The players list is the board's colour key, but it lives in one view of
@@ -76,9 +119,10 @@
    small and the 3D piece too far, so the reference gets one place outside every
    pane -- above the tab strip -- and it sticks to the top of the screen, which
    keeps it one glance away at any scroll position. The tone never travels
-   alone: the swatch prints the seat's initial and the name is written beside
-   it, so colour is one cue of three. A seat the roster cannot name keeps the
-   neutral swatch and loses only the tone. */
+   alone: the swatch carries the piece the player chose and the name is written
+   beside it, so colour is one cue of three. The tone paints the swatch's rim,
+   not its paper. A seat the roster cannot name keeps the neutral rim and loses
+   only the tone. */
 .monopoly-seat-identity {
   position: sticky;
   top: 0.5rem;
@@ -89,31 +133,36 @@
   align-self: flex-start;
   align-items: center;
   gap: 0.45rem;
-  margin: 0;
-  padding: 0.3rem 0.75rem 0.3rem 0.4rem;
-  border: 2px solid var(--monopoly-card-line);
-  border-radius: 999px;
-  background: var(--monopoly-card);
+  margin: 0 0 0.55rem;
   color: var(--monopoly-ink);
   font-size: 0.8rem;
-  box-shadow: 0 0.2rem 0.6rem rgb(36 31 46 / 12%);
 }
 
-/* The same shape the players list paints, one size up: the chip is the one
-   place the player reads their own tone from, so it is the one place where the
-   swatch is allowed to be bigger than the legend's. */
+/* A token chip, the same shape the board's pieces print on: a small rounded
+   square of paper with a rim. The rim takes the seat's tone (inline), so the
+   tone reads without filling the paper the silhouette sits on. The box is the
+   size it always was; border-box keeps the rim inside it. */
 .monopoly-seat-identity-swatch {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: 1.6rem;
   height: 1.6rem;
-  border-radius: 50%;
-  background: var(--monopoly-ink-soft);
-  color: var(--monopoly-brand-ink);
-  font-size: 0.85rem;
-  font-weight: 800;
-  line-height: 1;
+  padding: 0.2rem;
+  border: 0.18rem solid var(--monopoly-ink-soft);
+  border-radius: 0.35rem;
+  background: #fbf9f3;
+  line-height: 0;
+}
+
+/* The silhouette, the same ink the board's tokens print. It fills the swatch's
+   inner box, and the figure's own 0..100 box keeps it centred in that box. */
+.monopoly-marker {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #0d0b10;
 }
 
 .monopoly-seat-identity-name {
@@ -122,10 +171,7 @@
 }
 
 /* A spectator has no seat to colour, so the chip drops the swatch on its own
-   (there is no tone to paint) and keeps the padding even. */
-.monopoly-seat-identity-name:only-child {
-  padding-left: 0.35rem;
-}
+   (there is no tone to paint). */
 
 /* ==========================================================================
    The capital (S1-S6 of ``monopoly-capital-bar.md``)
@@ -293,6 +339,54 @@
 /* S5: the count is decoration. With less motion asked for, the numbers still
    move (the hook jumps straight to the new amount) and these two flourishes
    stop; the badge keeps its colour and its sign, so nothing is lost. */
+/* The wait while the viewer's piece is still on its way (arrival gate). It holds
+   the place of the purchase deed, so it borrows the card surface of the blocks
+   around it. The dots are static under reduced motion; they stay visible. */
+.monopoly-arrival {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--monopoly-card-line);
+  border-radius: 0.75rem;
+  background: var(--monopoly-card);
+  color: var(--monopoly-ink-soft);
+}
+
+.monopoly-arrival-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--monopoly-ink-soft);
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .monopoly-arrival-dot {
+    animation: monopoly-arrival-pulse 900ms ease-in-out infinite;
+  }
+
+  .monopoly-arrival-dot:nth-child(2) {
+    animation-delay: 150ms;
+  }
+
+  .monopoly-arrival-dot:nth-child(3) {
+    animation-delay: 300ms;
+  }
+}
+
+@keyframes monopoly-arrival-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .monopoly-panel [data-cash-trend],
   .monopoly-cash-change {
@@ -321,50 +415,70 @@
 .monopoly-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
-  border-bottom: 2px solid var(--monopoly-brand);
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--monopoly-nav-line);
 }
 
-/* S10: a closed tab is a soft butter, the open one is the brand, so which view
-   is on screen is told by the fill, the label colour and the weight at once and
-   never by the hue alone (S13). */
+/* Which view is on screen is told by the label colour and its weight plus the
+   2px rule under the open tab, and never by a fill or by the hue alone (S13).
+   The strip carries no box, so it reads as a section list and not as a row of
+   buttons competing with the primary action below it. */
 .monopoly-tab {
-  border: 1px solid var(--monopoly-card-line);
-  border-bottom: none;
-  border-radius: 0.5rem 0.5rem 0 0;
-  padding: 0.45rem 0.9rem;
-  background: color-mix(in srgb, var(--monopoly-fun-yellow) 45%, var(--monopoly-card));
-  color: var(--monopoly-ink);
+  position: relative;
+  border: 0;
+  border-radius: 0.35rem 0.35rem 0 0;
+  padding: 0.55rem 0.35rem;
+  background: transparent;
+  color: var(--monopoly-nav-ink-idle);
   font-size: 0.85rem;
-  font-weight: 750;
+  font-weight: 600;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.monopoly-tab:hover {
+  background: var(--monopoly-nav-hover);
+  color: var(--monopoly-nav-ink-on);
 }
 
 .monopoly-tab[aria-selected='true'] {
-  border-color: var(--monopoly-brand);
-  background: var(--monopoly-brand);
-  color: var(--monopoly-brand-ink);
-  font-weight: 800;
+  color: var(--monopoly-nav-ink-on);
+  font-weight: 700;
+}
+
+.monopoly-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--monopoly-nav-ink-on);
 }
 
 /* S6: the offers waiting in the table view, so a view change never leaves an
    offer nobody saw. The number is decoration -- the tab's accessible name
    carries the same fact -- which is why it is marked ``aria-hidden``. */
 .monopoly-tab-badge {
+  display: inline-block;
+  min-width: 1.35rem;
   margin-left: 0.4rem;
-  padding: 0 0.3rem;
+  padding: 0.05rem 0.4rem;
   border-radius: 999px;
-  background: var(--monopoly-brand);
-  color: var(--monopoly-brand-ink);
+  background: var(--monopoly-nav-badge-bg);
+  color: var(--monopoly-nav-badge-ink);
   font-size: 0.7rem;
-  font-weight: 800;
+  font-weight: 700;
+  text-align: center;
+  /* The count moves as offers arrive, so the digits keep one width and the
+     pill keeps a floor: the tab's label never shifts by a pixel. */
+  font-variant-numeric: tabular-nums;
 }
 
 /* The badge lives on its own tab, so it has to invert when that tab is the open
-   one: brand on ink rather than ink on brand, which is the same 5.78:1 pair the
-   other way round. */
+   one: paper on ink rather than ink on paper, which is the same 15.77:1 pair
+   the other way round. */
 .monopoly-tab[aria-selected='true'] .monopoly-tab-badge {
-  background: var(--monopoly-brand-ink);
-  color: var(--monopoly-brand);
+  background: var(--monopoly-nav-ink-on);
+  color: var(--monopoly-card);
 }
 
 /* S5: the debt and the offered actions stay outside every view, so whichever
@@ -1087,10 +1201,12 @@
 }
 
 /* S10: the strip that stays on screen in every view is the one the player acts
-   on, so it wears the brand frame and a sunny fill. */
+   on. It no longer wears a fill or a brand frame -- the buttons inside it carry
+   the brand themselves -- so the raised surface is what separates it from the
+   blocks around it. Measured against ``--surface-raised``: ink 13.83:1,
+   ink-soft 6.52:1, loss 6.69:1, money 5.34:1, brand 5.08:1 (WCAG AA). */
 .monopoly-actions-block {
-  border-color: var(--monopoly-brand);
-  background: color-mix(in srgb, var(--monopoly-fun-yellow) 18%, var(--monopoly-card));
+  background: var(--surface-raised);
 }
 
 /* The auction is transient and blocks the turn, so its block is outlined in the
@@ -1514,6 +1630,159 @@
   padding-inline: 1.1rem;
 }
 
+/* The title deed (S5 of the deed dialog). It is printed in the normal flow of
+   the controls column, above the persistent actions: no overlay, no inner
+   scroll. Phone-first and compact so the card, the board and the actions fit a
+   390x844 screen together. The figures are a two-column list (label left,
+   money right) and the buttons take the full width under it. */
+.monopoly-deed {
+  display: flex;
+  flex-direction: column;
+  width: min(22rem, 100%);
+  margin-bottom: 0.6rem;
+  border: 1px solid var(--monopoly-card-line);
+  border-radius: 0.6rem;
+  background: var(--monopoly-card);
+  color: var(--monopoly-ink);
+  text-align: left;
+  box-shadow: 0 0.4rem 1.2rem rgb(36 31 46 / 20%);
+}
+
+.monopoly-deed-band {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  height: 1.6rem;
+  padding-inline: 0.7rem;
+  background: var(--monopoly-brand);
+}
+
+.monopoly-deed-band-brown { background: #955436; }
+.monopoly-deed-band-light_blue { background: #aae0fa; }
+.monopoly-deed-band-pink { background: #d93a96; }
+.monopoly-deed-band-orange { background: #f7941d; }
+.monopoly-deed-band-red { background: #ed1b24; }
+.monopoly-deed-band-yellow { background: #fef200; }
+.monopoly-deed-band-green { background: #1fb25a; }
+.monopoly-deed-band-dark_blue { background: #0072bb; }
+
+.monopoly-deed-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.5rem 0.75rem 0.3rem;
+}
+
+.monopoly-deed-name {
+  margin: 0;
+  color: var(--monopoly-ink);
+  font-size: 1.05rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.monopoly-deed-price {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0.25rem 0 0;
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--monopoly-card-line);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.monopoly-deed-price-value {
+  color: var(--monopoly-brand);
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One label/value line per rent or cost: the label may wrap, the money never
+   does, so a long Spanish label still leaves its figure on the same row. */
+.monopoly-deed-rows,
+.monopoly-deed-footer {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 0.75rem;
+}
+
+.monopoly-deed-footer {
+  margin-top: 0.3rem;
+  padding-top: 0.2rem;
+  border-top: 2px solid var(--monopoly-card-line);
+}
+
+.monopoly-deed-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.06rem 0;
+  border-bottom: 1px dotted var(--monopoly-card-line);
+  font-size: 0.74rem;
+  line-height: 1.2;
+}
+
+.monopoly-deed-line dt {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.monopoly-deed-line dd {
+  margin: 0;
+  color: var(--monopoly-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* The buttons sit under the figures, full width. Nothing scrolls, so they need
+   no sticky pinning. */
+.monopoly-deed-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem 0.6rem;
+  border-top: 1px solid var(--monopoly-card-line);
+}
+
+.monopoly-deed-action {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 2.5rem;
+}
+
+/* Buy is the one positive choice: a green fill with white text. Decline is a
+   neutral outline, so the two never look like the same button. The selectors
+   carry the deed prefix so the shared ``.monopoly-action`` rules stay as they
+   are for every other action on the table. */
+.monopoly-deed .monopoly-deed-action-primary {
+  border-color: #1c7c54;
+  background: #1c7c54;
+  color: #fff;
+}
+
+.monopoly-deed .monopoly-deed-action-primary:hover:not(:disabled) {
+  border-color: #176547;
+  background: #176547;
+}
+
+.monopoly-deed .monopoly-deed-action-secondary {
+  border: 1px solid var(--monopoly-ink-soft);
+  background: var(--monopoly-card);
+  color: var(--monopoly-ink);
+}
+
+.monopoly-deed .monopoly-deed-action-secondary:hover:not(:disabled) {
+  background: rgb(36 31 46 / 6%);
+}
+
 .monopoly-players {
   display: flex;
   flex-direction: column;
@@ -1656,32 +1925,6 @@
   min-width: 0;
 }
 
-/* X8: the middle of the rendered board prints the game's name and the deck
-   counts on its own surface, so nothing floats over it any more. What still
-   needs HTML -- the turn, the throw, the drawn card, the auction and the tapped
-   space -- is a thin strip **under** the board, in flow: over the board it
-   crossed the near cells and neither read. No card chrome and no backdrop,
-   because below the board the panel's own paper is the background. */
-.monopoly-scene-strip {
-  display: flex;
-  justify-content: center;
-  max-height: 30vh;
-  overflow: auto;
-}
-
-.monopoly-centre-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.2rem 0.9rem;
-  width: auto;
-  max-width: min(64rem, 100%);
-  padding: 0;
-  background: none;
-  font-size: 0.8rem;
-  text-align: left;
-}
 
 /* A strip is one line of facts, so each block stops being a column. */
 .monopoly-centre-strip .monopoly-status {
@@ -1726,6 +1969,19 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* S3/S4 of ``monopoly-html-controls.md``: the player with a seat reads the
+   chrome as HTML, outside the clip. The grid that places it beside the board
+   lives with the hybrid layout at the end of this file. */
+.monopoly-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.6rem;
+  overflow-y: auto;
+  background: var(--monopoly-card);
 }
 
 /* S10: the zoom controls sit in the scene's corner, out of the board's way. */
@@ -1817,23 +2073,37 @@
   overscroll-behavior: contain;
 }
 
-.monopoly-rolls-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.monopoly-throw {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 0.4rem;
-  padding: 0.1rem 0;
+.monopoly-rolls-table {
+  width: 100%;
+  border-collapse: collapse;
   color: var(--monopoly-ink);
   font-size: 0.82rem;
+}
+
+.monopoly-rolls-table th {
+  padding: 0.15rem 0.4rem 0.3rem;
+  border-bottom: 1px solid var(--monopoly-card-line);
+  color: var(--monopoly-ink-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.monopoly-rolls-table td {
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid var(--monopoly-card-line);
+  vertical-align: baseline;
+}
+
+.monopoly-throw-seat-cell {
+  white-space: nowrap;
+}
+
+.monopoly-rolls-table .monopoly-rolls-col-total,
+.monopoly-rolls-table .monopoly-throw-total {
+  text-align: right;
 }
 
 .monopoly-throw-seat {
@@ -1931,18 +2201,6 @@
     grid-row: 2;
     grid-column: 2;
     justify-self: end;
-  }
-
-  /* X8: the strip is already in flow under the board; on a phone it takes the
-     grid's third row, where the card used to sit. */
-  .monopoly-scene-strip {
-    grid-row: 3;
-    grid-column: 1 / -1;
-    max-height: none;
-  }
-
-  .monopoly-centre-strip {
-    max-width: 100%;
   }
 }
 
@@ -2062,5 +2320,152 @@
   .monopoly-persistent .monopoly-action {
     flex: 1 1 8rem;
     min-height: 2.75rem;
+  }
+}
+
+/* S4 of ``monopoly-html-controls.md``: the player's scene is a two-pane frame.
+   The board keeps its own column and the controls scroll beside it, so nothing
+   rides over the table. A spectator carries no ``monopoly-panel-hybrid`` class
+   and keeps the single-frame scene exactly as it was (S7). These rules come
+   last on purpose: the scene rules above set one box for the whole frame, and
+   the hybrid frame overrides them by order. */
+.monopoly-panel-hybrid .monopoly-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  gap: 0;
+}
+
+.monopoly-panel-hybrid .monopoly-table3d {
+  grid-column: 1;
+  grid-row: 1;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+}
+
+/* The keyboard turn controls belong to the board's column, so a focused button
+   never lands over the controls. */
+.monopoly-panel-hybrid .monopoly-scene-turns {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.monopoly-panel-hybrid .monopoly-controls {
+  grid-column: 2;
+  grid-row: 1;
+  height: 100%;
+  max-height: none;
+  padding: 0.75rem 0.9rem;
+  border-left: 1px solid color-mix(in srgb, var(--monopoly-board-line) 55%, transparent);
+}
+
+/* Narrow: the board on top as a square and the controls underneath in normal
+   flow, so the page itself is the scroll. */
+@media (max-width: 900px) {
+  .monopoly-panel-hybrid {
+    height: auto;
+    min-height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .monopoly-panel-hybrid .monopoly-scene {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    height: auto;
+  }
+
+  .monopoly-panel-hybrid .monopoly-table3d {
+    grid-column: 1;
+    grid-row: 1;
+    aspect-ratio: 1;
+    height: auto;
+  }
+
+  .monopoly-panel-hybrid .monopoly-controls {
+    grid-column: 1;
+    grid-row: 2;
+    height: auto;
+    overflow: visible;
+    padding: 0.75rem 0.75rem 2rem;
+    border-left: none;
+    border-top: 1px solid color-mix(in srgb, var(--monopoly-board-line) 55%, transparent);
+  }
+}
+
+/* S4 of ``monopoly-spectator-board.md``: the spectator is watched on a television,
+   large and landscape, from across the room. The board dominates and the roll
+   history takes the narrower side of the same two-column frame, with its type
+   enlarged so a throw reads from a distance. The player's column above is not
+   touched: these rules only apply to the spectator's modifier classes. */
+.monopoly-controls-spectator .monopoly-block-title {
+  font-size: clamp(1.35rem, 1rem + 1.2vw, 2.1rem);
+}
+
+.monopoly-controls-spectator .monopoly-winner {
+  font-size: clamp(1.35rem, 1rem + 1.2vw, 2.1rem);
+}
+
+.monopoly-controls-spectator .monopoly-rolls-table {
+  font-size: clamp(1.15rem, 0.9rem + 0.8vw, 1.55rem);
+}
+
+.monopoly-controls-spectator .monopoly-rolls-table th {
+  font-size: clamp(0.85rem, 0.7rem + 0.45vw, 1.05rem);
+}
+
+.monopoly-controls-spectator .monopoly-rolls-table td {
+  padding: 0.3rem 0.45rem;
+}
+
+.monopoly-controls-spectator .monopoly-rolls-table th {
+  padding: 0.2rem 0.45rem 0.35rem;
+}
+
+.monopoly-controls-spectator .monopoly-throw-seat {
+  gap: 0.45rem;
+}
+
+.monopoly-controls-spectator .monopoly-throw-swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.monopoly-controls-spectator .monopoly-throw-doubles {
+  font-size: clamp(0.9rem, 0.75rem + 0.55vw, 1.15rem);
+}
+
+.monopoly-controls-spectator .monopoly-rolls-empty {
+  font-size: clamp(1.15rem, 0.9rem + 0.95vw, 1.8rem);
+}
+
+/* On a wide screen the spectator's column is narrower than the player's and the
+   history fills it down to the bottom of the frame instead of stopping at a
+   phone-sized list. Below 900px the frame stacks as it does for the player, and
+   these rules do not apply, so the phone keeps its bounded list and page scroll. */
+@media (min-width: 901px) {
+  .monopoly-panel-spectator .monopoly-scene {
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 26rem);
+  }
+
+  .monopoly-controls-spectator .monopoly-rolls {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .monopoly-controls-spectator .monopoly-rolls-scroll {
+    flex: 1 1 auto;
+    max-height: none;
+    min-height: 0;
+  }
+}
+
+/* While a purchase deed is on screen the board gives up height on a phone, so
+   the card and its buttons fit the viewport without scrolling the page. */
+@media (max-width: 900px) {
+  .monopoly-panel-deed .monopoly-table3d {
+    aspect-ratio: auto;
+    height: 28dvh;
   }
 }
