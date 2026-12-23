@@ -60,6 +60,17 @@ describe('every figure has its silhouette', () => {
     expect(new Set(drawn).size).toBe(drawn.length)
   })
 
+  it('draws the wheelbarrow with the printed detail of the traced figures', () => {
+    // The wheelbarrow that replaced the iron carries the printed details the
+    // traced pieces have -- the open tray, the wheel ring and hub, the tray
+    // seam and the grip slit -- and a traced-like density of vertices instead
+    // of a coarse hand-drawn polygon.
+    const wheelbarrow = FIGURE_INK.carretilla
+    expect(wheelbarrow.length).toBeGreaterThanOrEqual(4)
+    const vertices = wheelbarrow.reduce((total, loop) => total + loop.length / 2, 0)
+    expect(vertices).toBeGreaterThanOrEqual(150)
+  })
+
   it('prints a neutral counter that is no marker in disguise', () => {
     const counter = JSON.stringify(FIGURE_INK.ficha)
     for (const figure of PIECE_FIGURES) {

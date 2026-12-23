@@ -81,7 +81,7 @@ class MonopolyDefinitionTests(SimpleTestCase):
                 'perro',
                 'barco',
                 'gato',
-                'plancha',
+                'carretilla',
                 'botin',
                 'dedal',
                 'pinguino',

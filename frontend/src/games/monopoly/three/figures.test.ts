@@ -17,7 +17,7 @@ const CLASSIC_MARKERS = [
   'perro',
   'barco',
   'gato',
-  'plancha',
+  'carretilla',
   'botin',
   'dedal',
   'pinguino',

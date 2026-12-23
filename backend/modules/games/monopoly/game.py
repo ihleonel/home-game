@@ -46,7 +46,7 @@ class MonopolyDefinition:
         SeatOption(id='perro', label='Perro'),
         SeatOption(id='barco', label='Barco'),
         SeatOption(id='gato', label='Gato'),
-        SeatOption(id='plancha', label='Plancha'),
+        SeatOption(id='carretilla', label='Carretilla'),
         SeatOption(id='botin', label='Botín'),
         SeatOption(id='dedal', label='Dedal'),
         SeatOption(id='pinguino', label='Pingüino'),
