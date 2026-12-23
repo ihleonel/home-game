@@ -197,7 +197,7 @@ The catalog is served from the game registry, so a game exists in HomeGame exact
   shadow and a slow bob that `prefers-reduced-motion` turns off. Black on white is what reads on any
   cell, whatever colour it is, which the earlier silver did not. The silhouettes are paths painted into
   a canvas when the scene mounts, so there is still no image asset: eight were traced from the sheet
-  that set the look, and the wheelbarrow (which replaced the iron), the boot and the neutral counter were drawn in the same weight. The
+  that set the look; the wheelbarrow (which replaced the iron) and the boot were traced from the references the owner supplied, and the neutral counter was drawn in the same weight. The
   room offers **ten markers** for a table of eight seats, because a marker reserves nothing. What it
   does not do, yet: there is no depth of field, and the framing shows the
   whole board instead of cropping it the way the reference photograph does. The three views are HUD tabs: ``Tablero`` carries the board, ``Cartera`` the own seat's economy --

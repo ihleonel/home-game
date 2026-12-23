@@ -71,6 +71,16 @@ describe('every figure has its silhouette', () => {
     expect(vertices).toBeGreaterThanOrEqual(150)
   })
 
+  it('draws the boot with the printed detail of the traced pieces', () => {
+    // The boot is traced from the supplied reference: laces, eyelets, sole
+    // seam, collar and heel panel lines, over a traced-like density of
+    // vertices instead of the earlier hand-drawn polygon.
+    const boot = FIGURE_INK.botin
+    expect(boot.length).toBeGreaterThanOrEqual(4)
+    const vertices = boot.reduce((total, loop) => total + loop.length / 2, 0)
+    expect(vertices).toBeGreaterThanOrEqual(150)
+  })
+
   it('prints a neutral counter that is no marker in disguise', () => {
     const counter = JSON.stringify(FIGURE_INK.ficha)
     for (const figure of PIECE_FIGURES) {
